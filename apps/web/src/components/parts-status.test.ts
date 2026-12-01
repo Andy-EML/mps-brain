@@ -116,6 +116,9 @@ describe('ratedLifeNote', () => {
   it('explains a machine with no family', () => {
     expect(ratedLifeNote({ familyName: null, parts: [row()] })).toMatch(/not in a cartridge family/);
   });
+  it('has no "no rated lives" note for a model-only override (no family)', () => {
+    expect(ratedLifeNote({ familyName: null, parts: [row({ ratedLife: 80000 })] })).toBeNull();
+  });
   it('explains a family with no lives set', () => {
     expect(ratedLifeNote({ familyName: 'C300i', parts: [row()] })).toMatch(/No rated part lives set for C300i/);
   });

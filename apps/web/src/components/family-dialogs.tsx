@@ -3,7 +3,7 @@
 import { useId, useState, type KeyboardEvent } from 'react';
 import { useFormStatus } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ChevronRight, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { PART_LIFE_KEYS, PART_LIFE_LABELS, REPLENISH_COLOURS, type PartLifeKey, type PartLives, type ReplenishColour } from '@mps/core';
 import type { FamilySummary } from '@mps/db/queries';
 import { cn } from 'cn';
@@ -367,7 +367,8 @@ export function FamilyDialog({ family, unmapped, error }: FamilyDialogProps) {
             </div>
             {overrideModels.length > 0 ? (
               <details className="group mt-2" open={hasOverride}>
-                <summary className="cursor-pointer text-[13px] font-medium text-brand marker:content-none hover:underline">
+                <summary className="flex cursor-pointer items-center gap-1 text-[13px] font-medium text-brand marker:content-none hover:underline [&::-webkit-details-marker]:hidden">
+                  <ChevronRight aria-hidden className="size-3.5 transition-transform group-open:rotate-90" />
                   Different for some models
                 </summary>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -386,7 +387,6 @@ export function FamilyDialog({ family, unmapped, error }: FamilyDialogProps) {
                               name={`model-life-${i}-${k}`}
                               type="number"
                               inputMode="numeric"
-                              min={1}
                               step={1}
                               aria-label={`${m}: ${PART_LIFE_LABELS[k]}`}
                               placeholder={state.lives[k] === '' ? '–' : state.lives[k]}

@@ -95,9 +95,9 @@ export const hasRatedLives = (parts: Pick<PartStatusRow, 'ratedLife'>[]): boolea
 
 /** The note under the table when % left can't be worked out, or null. */
 export function ratedLifeNote(d: Pick<DeviceParts, 'familyName' | 'parts'>): string | null {
+  if (hasRatedLives(d.parts)) return null;
   if (d.familyName === null) return 'Model is not in a cartridge family, so there are no rated lives for % left.';
-  if (!hasRatedLives(d.parts)) return `No rated part lives set for ${d.familyName} yet (Settings › Cartridge families).`;
-  return null;
+  return `No rated part lives set for ${d.familyName} yet (Settings › Cartridge families).`;
 }
 
 /** The alarm date shown beside the state badge (`2 Nov 2026`), or `''` when the part has no alarm. */
