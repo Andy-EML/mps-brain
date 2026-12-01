@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyPart, parsePartsAlarm, partLifeKey } from './parts';
+import { classifyPart, mergePartLives, parsePartsAlarm, partLifeKey, type PartLives } from './parts';
 
 describe('classifyPart', () => {
   it('reads a black IU part code', () => {
@@ -69,5 +69,26 @@ describe('partLifeKey', () => {
     expect(partLifeKey('drum', 'C')).toBe('drumCmy');
     expect(partLifeKey('developer', 'Y')).toBe('developerCmy');
     expect(partLifeKey('fuser', null)).toBe('fuser');
+  });
+});
+
+describe('mergePartLives', () => {
+  const none: PartLives = { drumK: null, drumCmy: null, developerK: null, developerCmy: null, transferBelt: null, transferRoller: null, fuser: null };
+  const fam: PartLives = { ...none, drumK: 225_000, fuser: 600_000 };
+
+  it('lets a model value win over the family', () => {
+    expect(mergePartLives(fam, { drumK: 170_000 })).toEqual({ ...fam, drumK: 170_000 });
+  });
+  it('falls back to the family when the model value is null or missing', () => {
+    expect(mergePartLives(fam, { drumK: null })).toEqual(fam);
+    expect(mergePartLives(fam, {})).toEqual(fam);
+    expect(mergePartLives(fam, null)).toEqual(fam);
+  });
+  it('is null when both are null', () => {
+    expect(mergePartLives(none, { fuser: null })).toEqual(none);
+    expect(mergePartLives(null, null)).toEqual(none);
+  });
+  it('uses the model value when there is no family', () => {
+    expect(mergePartLives(null, { developerK: 90_000 })).toEqual({ ...none, developerK: 90_000 });
   });
 });

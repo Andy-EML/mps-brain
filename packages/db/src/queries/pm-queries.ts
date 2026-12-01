@@ -8,6 +8,7 @@ import {
   cartridgeFamilyModels,
   deviceLinks,
   drmsEquipment,
+  modelPartLives,
   postcodeDistricts,
   vantageCustomers,
   vantageEquipment,
@@ -150,6 +151,69 @@ export async function setFamilyPartLives(
       .insert(auditLog)
       .values({ userId, action: 'family.part_lives', entity: 'cartridge_family', entityIds: [familyId], details: { lives: changed } });
   }
+}
+
+/** A `model_part_lives` row as PartLives. */
+export function modelRowToLives(r: typeof modelPartLives.$inferSelect): PartLives {
+  return {
+    drumK: r.lifeDrumK,
+    drumCmy: r.lifeDrumCmy,
+    developerK: r.lifeDeveloperK,
+    developerCmy: r.lifeDeveloperCmy,
+    transferBelt: r.lifeTransferBelt,
+    transferRoller: r.lifeTransferRoller,
+    fuser: r.lifeFuser,
+  };
+}
+
+/**
+ * A model's own rated part lives (pages), which win over its family's; a missing key leaves that life
+ * unchanged, null clears it, and the row is deleted once all seven are null. With a `userId` the change is
+ * written to the audit log (`model.part_lives`).
+ */
+export async function setModelPartLives(
+  db: Db,
+  model: string,
+  lives: Partial<PartLives>,
+  userId: number | null = null,
+): Promise<void> {
+  const column = {
+    drumK: 'lifeDrumK',
+    drumCmy: 'lifeDrumCmy',
+    developerK: 'lifeDeveloperK',
+    developerCmy: 'lifeDeveloperCmy',
+    transferBelt: 'lifeTransferBelt',
+    transferRoller: 'lifeTransferRoller',
+    fuser: 'lifeFuser',
+  } as const satisfies Record<(typeof PART_LIFE_KEYS)[number], string>;
+  const set: Partial<Record<(typeof column)[keyof typeof column], number | null>> = {};
+  for (const key of PART_LIFE_KEYS) {
+    const v = lives[key];
+    if (v === undefined) continue;
+    if (v !== null && (!Number.isInteger(v) || v < 1)) {
+      throw new SettingsError('A rated part life is a whole number of pages, 1 or more.', 'invalid_part_life');
+    }
+    set[column[key]] = v;
+  }
+  if (Object.keys(set).length === 0) return;
+  await db.transaction(async (tx) => {
+    const now = new Date();
+    await tx
+      .insert(modelPartLives)
+      .values({ model, ...set, updatedAt: now })
+      .onConflictDoUpdate({ target: modelPartLives.model, set: { ...set, updatedAt: now } });
+    const [row] = await tx.select().from(modelPartLives).where(eq(modelPartLives.model, model));
+    if (row && PART_LIFE_KEYS.every((k) => modelRowToLives(row)[k] === null)) {
+      await tx.delete(modelPartLives).where(eq(modelPartLives.model, model));
+    }
+    if (userId !== null) {
+      const changed: Partial<PartLives> = {};
+      for (const key of PART_LIFE_KEYS) if (lives[key] !== undefined) changed[key] = lives[key] as number | null;
+      await tx
+        .insert(auditLog)
+        .values({ userId, action: 'model.part_lives', entity: 'model', entityIds: [model], details: { model, lives: changed } });
+    }
+  });
 }
 
 export interface PmRow {

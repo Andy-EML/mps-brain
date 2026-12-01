@@ -5,6 +5,7 @@ import {
   effectiveTonerLevel,
   isColourModel,
   isColourPart,
+  mergePartLives,
   parsePartsAlarm,
   partLifeKey,
   type PartAlarmLevel,
@@ -17,6 +18,7 @@ import type { Db } from '../client';
 import {
   cartridgeFamilies,
   cartridgeFamilyModels,
+  modelPartLives,
   counterSnapshots,
   counterValues,
   deviceAlarms,
@@ -26,7 +28,7 @@ import {
 } from '../schema';
 import { loadMeterSeries } from './meter-history';
 import { DEFAULT_PM_SETTINGS, groupVisits, londonDay, type Visit } from './pm-due';
-import { loadVisits } from './pm-queries';
+import { loadVisits, modelRowToLives } from './pm-queries';
 import { METER_NAMES, TONER_NAMES } from './shared';
 import { INTERPOLATE_MAX_DAYS, meterAt, type YieldMeterPoint } from './toner-yield';
 
@@ -187,6 +189,12 @@ export async function getDeviceParts(
     }
   }
 
+  let modelLives: Partial<PartLives> | null = null;
+  if (model !== null) {
+    const [m] = await db.select().from(modelPartLives).where(eq(modelPartLives.model, model));
+    if (m) modelLives = modelRowToLives(m);
+  }
+
   // Latest DRMS counters: toner levels, and the meters as a fallback for pages now.
   const toner: DeviceTonerLevels = { black: null, cyan: null, magenta: null, yellow: null, readAt: null };
   let drmsPagesNow: number | null = null;
@@ -299,7 +307,7 @@ export async function getDeviceParts(
 
   const wanted: { part: PartKind; colour: PartColour | null }[] = [];
   const colours: PartColour[] = isColour ? [...PART_COLOURS] : ['K'];
-  const lives = family?.lives ?? null;
+  const lives = family !== null || modelLives !== null ? mergePartLives(family?.lives ?? null, modelLives) : null;
   const evidence = (part: PartKind) =>
     fits.has(`${part}:`) || alarms.has(`${part}:`) || (lives !== null && lives[partLifeKey(part, null)] !== null);
   // Developer rows only with evidence on a colour machine (many imaging-unit models have it inside the IU).

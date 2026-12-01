@@ -6,12 +6,14 @@ import {
   cartridgeFamilyModels,
   deviceLinks,
   drmsEquipment,
+  modelPartLives,
   replenishmentProposals,
   siteStockEvents,
   siteStockShelves,
   vantageCustomers,
   vantageEquipment,
 } from '../schema';
+import { modelRowToLives } from './pm-queries';
 import { effectiveSettingsSubquery } from './settings';
 import { compareBy, drmsEquipmentName, type SortSpec, type SortValue } from './shared';
 
@@ -316,11 +318,15 @@ export interface FamilySummary {
   pmIntervalPages: number | null;
   /** Rated wear-part lives in pages (drum / developer split black and colour); null when unknown. */
   partLives: PartLives;
+  /** Per-model overrides of `partLives`, only for this family's models that have a row. */
+  modelPartLives: Record<string, PartLives>;
 }
 
 export async function listFamilies(db: Db): Promise<FamilySummary[]> {
   const fams = await db.select().from(cartridgeFamilies).orderBy(asc(cartridgeFamilies.name));
   const models = await db.select().from(cartridgeFamilyModels).orderBy(asc(cartridgeFamilyModels.model));
+  const overrides = await db.select().from(modelPartLives);
+  const overrideBy = new Map(overrides.map((o) => [o.model, modelRowToLives(o)]));
   const shelfCounts = await db
     .select({ familyId: siteStockShelves.familyId, n: count() })
     .from(siteStockShelves)
@@ -350,6 +356,9 @@ export async function listFamilies(db: Db): Promise<FamilySummary[]> {
         transferRoller: f.lifeTransferRoller,
         fuser: f.lifeFuser,
       },
+      modelPartLives: Object.fromEntries(
+        models.filter((m) => m.familyId === f.id && overrideBy.has(m.model)).map((m) => [m.model, overrideBy.get(m.model)!]),
+      ),
     };
   });
 }

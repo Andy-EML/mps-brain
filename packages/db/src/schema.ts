@@ -746,6 +746,22 @@ export const cartridgeFamilyModels = pgTable('cartridge_family_models', {
     .references(() => cartridgeFamilies.id, { onDelete: 'cascade' }),
 });
 
+/**
+ * Per-model rated part lives; each non-null value wins over the family's `life_*` figure. Keyed by the exact
+ * model string (as in `cartridge_family_models`) in its own table because `saveFamily` re-inserts those rows.
+ */
+export const modelPartLives = pgTable('model_part_lives', {
+  model: text('model').primaryKey(),
+  lifeDrumK: integer('life_drum_k'),
+  lifeDrumCmy: integer('life_drum_cmy'),
+  lifeDeveloperK: integer('life_developer_k'),
+  lifeDeveloperCmy: integer('life_developer_cmy'),
+  lifeTransferBelt: integer('life_transfer_belt'),
+  lifeTransferRoller: integer('life_transfer_roller'),
+  lifeFuser: integer('life_fuser'),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
 /** Cartridges held on a customer's shelf, per family; one row per customer + family. */
 export const siteStockShelves = pgTable(
   'site_stock_shelves',

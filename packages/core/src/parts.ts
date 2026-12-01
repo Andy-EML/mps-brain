@@ -119,6 +119,13 @@ export const PART_LIFE_KEYS = [
 export type PartLifeKey = (typeof PART_LIFE_KEYS)[number];
 export type PartLives = Record<PartLifeKey, number | null>;
 
+/** Per key: the model's own life if set, else the family's, else null. */
+export function mergePartLives(family: PartLives | null, model: Partial<PartLives> | null): PartLives {
+  const out = {} as PartLives;
+  for (const key of PART_LIFE_KEYS) out[key] = model?.[key] ?? family?.[key] ?? null;
+  return out;
+}
+
 export const PART_LIFE_LABELS: Record<PartLifeKey, string> = {
   drumK: 'Drum / IU (black)',
   drumCmy: 'Drum / IU (each colour)',

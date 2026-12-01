@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   auditLog,
+  modelPartLives,
   cartridgeFamilies,
   cartridgeFamilyModels,
   counterSnapshots,
@@ -15,7 +16,8 @@ import {
 } from '../schema';
 import { createTestDb, type TestDb } from '../testing';
 import { getDeviceParts } from './device-parts';
-import { setFamilyPartLives } from './pm-queries';
+import { setFamilyPartLives, setModelPartLives } from './pm-queries';
+import { saveFamily } from './site-stock-actions';
 import { listFamilies } from './site-stock';
 
 const d = (iso: string) => new Date(`${iso}T09:00:00Z`);
@@ -254,6 +256,61 @@ describe('getDeviceParts', () => {
       entity: 'cartridge_family',
       entityIds: [famId],
       details: { lives: { drumK: 100_000, fuser: null } },
+    });
+  });
+  describe('per-model part lives', () => {
+    const livesOf = async () => (await getDeviceParts(t.db, { drmsEquipmentId: 'dr1' }, NOW)).parts;
+
+    it('rejects a life of 0 or a fraction', async () => {
+      await expect(setModelPartLives(t.db, 'bizhub C3350i', { drumK: 0 })).rejects.toMatchObject({ code: 'invalid_part_life' });
+      await expect(setModelPartLives(t.db, 'bizhub C3350i', { fuser: 12.5 })).rejects.toMatchObject({ code: 'invalid_part_life' });
+      expect(await t.db.select().from(modelPartLives)).toHaveLength(0);
+    });
+
+    it('upserts, keeps other keys on a partial update, and deletes the row when all end up null', async () => {
+      await setModelPartLives(t.db, 'bizhub C3350i', { drumK: 170_000, fuser: 400_000 });
+      await setModelPartLives(t.db, 'bizhub C3350i', { drumK: 180_000 });
+      expect(await t.db.select().from(modelPartLives)).toMatchObject([{ model: 'bizhub C3350i', lifeDrumK: 180_000, lifeFuser: 400_000 }]);
+      await setModelPartLives(t.db, 'bizhub C3350i', { drumK: null });
+      expect(await t.db.select().from(modelPartLives)).toMatchObject([{ lifeDrumK: null, lifeFuser: 400_000 }]);
+      await setModelPartLives(t.db, 'bizhub C3350i', { fuser: null });
+      expect(await t.db.select().from(modelPartLives)).toHaveLength(0);
+      await setModelPartLives(t.db, 'bizhub C3350i', { fuser: null });
+      expect(await t.db.select().from(modelPartLives)).toHaveLength(0);
+    });
+
+    it('audits as model.part_lives when a user saves', async () => {
+      const [u] = await t.db.insert(users).values({ username: 'a', passwordHash: 'x' }).returning();
+      await setModelPartLives(t.db, 'bizhub C3350i', { drumK: 170_000 }, u!.id);
+      const rows = await t.db.select().from(auditLog);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ userId: u!.id, action: 'model.part_lives', details: { model: 'bizhub C3350i', lives: { drumK: 170_000 } } });
+    });
+
+    it('getDeviceParts uses the model override and the family value for the rest', async () => {
+      await setFamilyPartLives(t.db, famId, { drumK: 225_000, fuser: 600_000 });
+      await setModelPartLives(t.db, 'bizhub C3350i', { drumK: 170_000 });
+      const parts = await livesOf();
+      expect(parts.find((p) => p.part === 'drum' && p.colour === 'K')!.ratedLife).toBe(170_000);
+      expect(parts.find((p) => p.part === 'fuser')!.ratedLife).toBe(600_000);
+    });
+
+    it('an override with no family still yields lives', async () => {
+      await t.db.delete(cartridgeFamilyModels);
+      await setModelPartLives(t.db, 'bizhub C3350i', { fuser: 500_000 });
+      const parts = await livesOf();
+      expect(parts.find((p) => p.part === 'fuser')!.ratedLife).toBe(500_000);
+    });
+
+    it('survives a saveFamily re-save of the family, and shows in the family list', async () => {
+      await setModelPartLives(t.db, 'bizhub C3350i', { drumK: 170_000 });
+      await setModelPartLives(t.db, 'bizhub NotInFamily', { drumK: 1 });
+      await saveFamily(t.db, { id: famId, name: 'C3350', isColour: true, models: ['bizhub C3350i'], ratedYield: {}, userId: null });
+      expect(await t.db.select().from(modelPartLives)).toHaveLength(2);
+      const fam = (await listFamilies(t.db)).find((f) => f.id === famId)!;
+      expect(Object.keys(fam.modelPartLives)).toEqual(['bizhub C3350i']);
+      expect(fam.modelPartLives['bizhub C3350i']!.drumK).toBe(170_000);
+      expect(fam.modelPartLives['bizhub C3350i']!.fuser).toBeNull();
     });
   });
 });
