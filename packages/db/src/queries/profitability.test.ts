@@ -129,6 +129,18 @@ describe('profitability queries', () => {
     expect(site.machines.map((m) => m.vantageEquipmentId)).toEqual([2]);
   });
 
+  it('orphan charge split over machines outside the customer is not unallocated', async () => {
+    await equipment(1, 10);
+    await equipment(2, 99); // moved away, not in customer 10
+    await lines([
+      line({ lineId: 400, lineType: 'MeterConsolidatedCharge', netValue: 100, billToCustomerId: 10 }),
+      line({ lineId: 401, lineType: 'MeterConsolidatedEntry', parentId: 400, vantageEquipmentId: 2, meterTypeName: 'Black', previousReading: 0, currentReading: 100 }),
+    ]);
+    const c = await getCustomerProfit(t.db, 10, '12m', TODAY);
+    expect(c.unallocated).toEqual({ income: 0, cost: 0 });
+    expect(c.totals.incomeTotal).toBe(0);
+  });
+
   it('machine that moved customer keeps its history', async () => {
     await equipment(1, 11); // now at customer 11, billed earlier to 10
     await lines([line({ vantageEquipmentId: 1, netValue: 60, billToCustomerId: 10 })]);

@@ -201,6 +201,12 @@ export async function getCustomerProfit(db: Db, vantageCustomerId: number, perio
       ),
     );
   for (const r of orphanRows) rows.set(r.lineId, r);
+  // An orphan consolidated charge may have entries on machines outside this scope (e.g. one that moved
+  // customer): load its children so it splits instead of looking zero-click.
+  const orphanCharges = orphanRows.filter((r) => r.lineType === 'MeterConsolidatedCharge').map((r) => r.lineId);
+  for (const ids of chunk(orphanCharges, CHUNK)) {
+    for (const r of await db.select().from(vantageInvoiceLines).where(inArray(vantageInvoiceLines.parentId, ids))) rows.set(r.lineId, r);
+  }
   const scopeSet = new Set(scope);
   const unallocatedLines = attributeLines([...rows.values()].map(toProfitLine)).filter((a) => {
     if (a.equipmentId !== null) return false;
