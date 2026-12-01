@@ -1,5 +1,5 @@
 import { chunk } from '@mps/core';
-import { and, eq, gte, lte, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, gte, lte, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import { vantageEquipmentContracts, vantageInvoiceLines } from '../schema';
 
@@ -36,7 +36,18 @@ export async function replaceInvoiceMonth(db: Db, month: string, rows: InsertRow
   const { from, to } = monthRange(month);
   await db.transaction(async (tx) => {
     await tx.delete(vantageInvoiceLines).where(and(gte(vantageInvoiceLines.invoiceDate, from), lte(vantageInvoiceLines.invoiceDate, to)));
-    for (const batch of chunk(rows, CHUNK)) await tx.insert(vantageInvoiceLines).values(batch);
+    // A line re-dated since the last pull still sits in its old month, and a batch can repeat a line:
+    // de-duplicate (last wins) and upsert on the primary key rather than failing the whole month.
+    const byId = new Map<number, InsertRow>();
+    for (const r of rows) byId.set(r.lineId, r);
+    const set = Object.fromEntries(
+      Object.entries(getTableColumns(vantageInvoiceLines))
+        .filter(([key]) => key !== 'lineId')
+        .map(([key, col]) => [key, sql.raw(`excluded."${col.name}"`)]),
+    );
+    for (const batch of chunk([...byId.values()], CHUNK)) {
+      await tx.insert(vantageInvoiceLines).values(batch).onConflictDoUpdate({ target: vantageInvoiceLines.lineId, set });
+    }
   });
 }
 

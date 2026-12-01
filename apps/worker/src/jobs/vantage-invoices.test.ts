@@ -170,6 +170,20 @@ describe('runVantageInvoices', () => {
     expect((await t.db.select().from(vantageInvoiceLines)).map((x) => x.lineId).sort((a, b) => a - b)).toEqual([1, 3, 50]);
   });
 
+  it('moves a line that was re-dated into another month, and tolerates a duplicate in one batch', async () => {
+    // Line 7 sits in November; it is later posted with a December date.
+    const first = fake({ '2026-11': [line(7, '2026-11-20', { BaseNetValue: 5 })] });
+    await runVantageInvoices({ db: t.db, vantage: first.client, now: () => NOW, budgetMs: 0 });
+    const second = fake({ '2026-12': [line(7, '2026-12-02', { BaseNetValue: 8 }), line(7, '2026-12-02', { BaseNetValue: 9 }), line(8, '2026-12-03')] });
+    const r = await runVantageInvoices({ db: t.db, vantage: second.client, now: () => new Date('2026-12-02T10:00:00Z'), budgetMs: 0 });
+    expect(r.status).toBe('success');
+    const rows = await t.db.select().from(vantageInvoiceLines);
+    const seven = rows.filter((x) => x.lineId === 7);
+    expect(seven).toHaveLength(1);
+    expect(seven[0]).toMatchObject({ invoiceDate: '2026-12-02', netValue: 9 });
+    expect(rows.map((x) => x.lineId).sort((a, b) => a - b)).toEqual([7, 8]);
+  });
+
   it('keeps a pre-existing state key shape readable', async () => {
     await setAppState(t.db, 'vantage-invoices', { refreshedOn: '2026-12-01', nextBackfillMonth: '2026-07', floorMonth: '2026-06', doneMonths: 2 });
     const v = fake();
