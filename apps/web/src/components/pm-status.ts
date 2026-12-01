@@ -180,7 +180,8 @@ export function actionText(a: PmAction): string {
   }
   if (a.reason === 'serviced_outside') return `Serviced outside Vantage on ${formatDate(a.servicedOn)}`;
   const why = a.reason === null ? null : a.reason === 'other' && a.note ? `Other: ${a.note}` : dismissReasonLabel(a.reason);
-  return `Snoozed until ${formatDate(a.snoozeUntil)}${why ? ` — ${why}` : ''}`;
+  const head = a.snoozeUntil === null ? 'Dismissed for good' : `Snoozed until ${formatDate(a.snoozeUntil)}`;
+  return `${head}${why ? ` — ${why}` : ''}`;
 }
 
 /** Who recorded an action and when: `Andy · 18 Nov 2026`. */

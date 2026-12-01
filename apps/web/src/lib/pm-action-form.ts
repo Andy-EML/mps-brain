@@ -1,4 +1,4 @@
-import { DEFAULT_SNOOZE_DAYS, SNOOZE_DAYS, SettingsError, londonDay, type DismissReason } from '@mps/db/queries';
+import { DEFAULT_SNOOZE_DAYS, SNOOZE_DAYS, SNOOZE_NEVER, SettingsError, londonDay, type DismissReason, type SnoozeChoice } from '@mps/db/queries';
 
 /**
  * Turns the `/pm` row forms (Mark booked, Dismiss, Undo) into the arguments of `markPmBooked`,
@@ -63,7 +63,7 @@ export interface DismissForm {
   reason: DismissReason;
   note: string | null;
   /** Undefined for `serviced_outside`, which resets the clock instead of snoozing. */
-  snoozeDays: number | undefined;
+  snoozeDays: SnoozeChoice | undefined;
   servicedOn: Date | null;
 }
 
@@ -83,8 +83,9 @@ export function parseDismissForm(formData: FormData, now: Date = new Date()): Di
   }
 
   const snoozeRaw = text(formData, 'snoozeDays');
+  if (snoozeRaw === SNOOZE_NEVER) return { vantageEquipmentId, reason, note, snoozeDays: SNOOZE_NEVER, servicedOn: null };
   const snoozeDays = snoozeRaw === '' ? DEFAULT_SNOOZE_DAYS : Number(snoozeRaw);
-  if (!(SNOOZE_DAYS as readonly number[]).includes(snoozeDays)) bad('Snooze for 30, 90 or 180 days.');
+  if (!(SNOOZE_DAYS as readonly number[]).includes(snoozeDays)) bad('Snooze for 30, 90 or 180 days, or never.');
   return { vantageEquipmentId, reason, note, snoozeDays, servicedOn: null };
 }
 
@@ -130,7 +131,7 @@ const PM_ERRORS = {
   future_date: 'The service date cannot be in the future.',
   past_booked: PAST_BOOKED,
   note_required: 'Add a note when the reason is Other.',
-  snooze: 'Snooze for 30, 90 or 180 days.',
+  snooze: 'Snooze for 30, 90 or 180 days, or never.',
   reason: 'Pick a reason for dismissing this machine.',
   save_failed: 'Couldn’t save — try again.',
 } as const;

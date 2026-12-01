@@ -74,7 +74,9 @@ export async function mapDismissAction(formData: FormData): Promise<MapActionRes
     revalidatePath('/pm');
     return {
       ok: true,
-      text: f.reason === 'serviced_outside' ? 'Marked serviced — PM clock restarted' : `Dismissed for ${f.snoozeDays} days`,
+      text: f.reason === 'serviced_outside' ? 'Marked serviced — PM clock restarted' : f.snoozeDays === 'never'
+            ? 'Dismissed for good'
+            : `Dismissed for ${f.snoozeDays} days`,
     };
   } catch (err) {
     if (err instanceof SettingsError) return { ok: false, error: err.message };

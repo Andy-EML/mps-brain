@@ -71,6 +71,11 @@ describe('resolvePmAction', () => {
     expect(resolvePmAction(snoozed, [], s, at('2026-12-02')).state).toBe('expired');
     expect(resolvePmAction(action({ kind: 'dismissed', reason: 'serviced_outside', servicedOn: day('2026-11-10') }), [], s, NOW).state).toBe('reset');
   });
+  it('dismissed with no snoozeUntil (Never) stays snoozed for good, even after a counted visit', () => {
+    const never = action({ kind: 'dismissed', reason: 'declined', snoozeUntil: null });
+    expect(resolvePmAction(never, [], s, at('2036-01-01')).state).toBe('snoozed');
+    expect(resolvePmAction(never, [visitAt('2026-11-20')], s, NOW).state).toBe('snoozed');
+  });
 });
 
 describe('pm action writes', () => {
@@ -90,6 +95,12 @@ describe('pm action writes', () => {
     expect(err).toBeInstanceOf(SettingsError);
     expect(err.code).toBe('invalid_pm_action');
     expect(await t.db.select().from(pmActions)).toHaveLength(0);
+  });
+
+  it("dismissPm with snoozeDays 'never' stores no snooze date", async () => {
+    await dismiss({ snoozeDays: 'never', reason: 'declined' });
+    const [row] = await t.db.select().from(pmActions);
+    expect(row).toMatchObject({ kind: 'dismissed', reason: 'declined', snoozeUntil: null, clearedAt: null });
   });
 
   it('other without a note is rejected', async () => {

@@ -256,6 +256,10 @@ describe('actionText', () => {
     ).toBe('Snoozed until 16 Feb 2027 — Other: Lease ending');
   });
 
+  it('describes a Never dismissal', () => {
+    expect(actionText(action({ kind: 'dismissed', reason: 'declined', snoozeUntil: null }))).toBe('Dismissed for good — Customer declined');
+  });
+
   it('describes a service outside Vantage by its date', () => {
     expect(
       actionText(action({ kind: 'dismissed', reason: 'serviced_outside', servicedOn: new Date('2026-11-18T00:00:00Z') })),

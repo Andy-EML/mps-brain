@@ -33,7 +33,7 @@ export function DismissFields({
       <p className="mb-3 text-[12px] text-muted-foreground">
         {serviced
           ? 'Restarts the PM clock from the service date, as if a counted visit happened then.'
-          : 'Snoozed machines sit in Dismissed, then come back to the list.'}
+          : 'Snoozed machines sit in Dismissed, then come back to the list. Never keeps them there until undone.'}
       </p>
       <fieldset className="mb-3">
         <legend className={FIELD_LABEL}>Reason</legend>
@@ -71,6 +71,10 @@ export function DismissFields({
                   {days} days
                 </label>
               ))}
+              <label className="flex items-center gap-1.5 text-[13px]">
+                <input type="radio" name="snoozeDays" value="never" className="accent-brand" />
+                Never
+              </label>
             </div>
           </fieldset>
         )}

@@ -31,6 +31,9 @@ export interface PmAction {
 
 export const SNOOZE_DAYS = [30, 90, 180] as const;
 export const DEFAULT_SNOOZE_DAYS = 90;
+/** The Dismiss snooze choice that never ends: stored as `snoozeUntil = null`, cleared only by Undo. */
+export const SNOOZE_NEVER = 'never';
+export type SnoozeChoice = number | typeof SNOOZE_NEVER;
 export const BOOKED_GRACE_DAYS = 14;
 export const BOOKED_NO_DATE_DAYS = 30;
 const DAY_MS = 86_400_000;
@@ -59,7 +62,8 @@ export function resolvePmAction(a: PmAction, visits: Visit[], s: PmSettings, now
     return { state: nowMs > due + BOOKED_GRACE_DAYS * DAY_MS ? 'booked_overdue' : 'booked' };
   }
   if (a.reason === 'serviced_outside') return { state: 'reset' };
-  return { state: a.snoozeUntil && nowMs < a.snoozeUntil.getTime() ? 'snoozed' : 'expired' };
+  if (a.snoozeUntil === null) return { state: 'snoozed' }; // Never: stays dismissed until Undo
+  return { state: nowMs < a.snoozeUntil.getTime() ? 'snoozed' : 'expired' };
 }
 
 /** Open (not cleared) actions, keyed by Vantage equipment id. `ids` narrows to those machines. */
@@ -173,7 +177,7 @@ export async function dismissPm(
     vantageEquipmentId: number;
     reason: DismissReason;
     note: string | null;
-    snoozeDays?: number;
+    snoozeDays?: SnoozeChoice;
     servicedOn: Date | null;
     userId: number | null;
     now?: Date;
@@ -189,9 +193,9 @@ export async function dismissPm(
   if (args.reason === 'serviced_outside') {
     servicedOn = args.servicedOn ? dayStart(args.servicedOn) : londonDayStart(now);
     if (servicedOn.getTime() > londonDayStart(now).getTime()) throw invalid('The service date cannot be in the future.');
-  } else {
+  } else if (args.snoozeDays !== SNOOZE_NEVER) {
     const days = args.snoozeDays ?? DEFAULT_SNOOZE_DAYS;
-    if (!(SNOOZE_DAYS as readonly number[]).includes(days)) throw invalid('Snooze for 30, 90 or 180 days.');
+    if (!(SNOOZE_DAYS as readonly number[]).includes(days)) throw invalid('Snooze for 30, 90 or 180 days, or never.');
     snoozeUntil = new Date(londonDayStart(now).getTime() + days * DAY_MS);
   }
 

@@ -74,6 +74,10 @@ describe('parseDismissForm', () => {
     }
   });
 
+  it('snooze can be never', () => {
+    expect(parseDismissForm(form({ vantageEquipmentId: '7', reason: 'declined', snoozeDays: 'never' }), NOW).snoozeDays).toBe('never');
+  });
+
   it('serviced_outside defaults date to today', () => {
     expect(parseDismissForm(form({ vantageEquipmentId: '7', reason: 'serviced_outside', servicedOn: '', snoozeDays: '30' }), NOW)).toEqual({
       vantageEquipmentId: 7,
