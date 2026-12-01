@@ -2,18 +2,14 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { inArray } from 'drizzle-orm';
-import { PART_LIFE_KEYS } from '@mps/core';
-import { modelPartLives as modelPartLivesTable } from '@mps/db';
 import {
   SettingsError,
   SiteStockError,
   deleteFamily,
-  modelRowToLives,
   saveFamily,
   setFamilyPartLives,
   setFamilyPmInterval,
-  setModelPartLives,
+  saveModelPartLivesForFamily,
 } from '@mps/db/queries';
 import { requireUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
@@ -51,27 +47,7 @@ export async function saveFamilyAction(formData: FormData): Promise<void> {
     const { familyId } = await saveFamily(db, { ...args, userId: user.userId });
     await setFamilyPmInterval(db, familyId, pmIntervalPages);
     await setFamilyPartLives(db, familyId, partLives, user.userId);
-    const inFamily = new Set(args.models.map((m) => m.trim()));
-    const overrides = modelPartLives.filter((o) => inFamily.has(o.model));
-    if (overrides.length > 0) {
-      const saved = await db
-        .select()
-        .from(modelPartLivesTable)
-        .where(
-          inArray(
-            modelPartLivesTable.model,
-            overrides.map((o) => o.model),
-          ),
-        );
-      const savedBy = new Map(saved.map((r) => [r.model, modelRowToLives(r)]));
-      for (const { model, lives } of overrides) {
-        const before = savedBy.get(model);
-        const same = before
-          ? PART_LIFE_KEYS.every((k) => before[k] === lives[k])
-          : PART_LIFE_KEYS.every((k) => lives[k] === null);
-        if (!same) await setModelPartLives(db, model, lives, user.userId);
-      }
-    }
+    await saveModelPartLivesForFamily(db, familyId, modelPartLives, user.userId);
   } catch (err) {
     if (err instanceof SiteStockError) fail(err.code, dialog);
     if (err instanceof SettingsError) fail('bad_value', dialog);

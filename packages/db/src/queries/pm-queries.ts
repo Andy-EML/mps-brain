@@ -153,6 +153,41 @@ export async function setFamilyPartLives(
   }
 }
 
+/**
+ * The family dialog's per-model overrides. Only models currently in `familyId` (per
+ * `cartridge_family_models`) are written; an override for any other model is ignored. A model whose
+ * lives match what is saved (no row counts as all null) is skipped, so it writes no row and no audit;
+ * a changed one goes through `setModelPartLives` (validation, delete-when-all-null, audit). One transaction.
+ */
+export async function saveModelPartLivesForFamily(
+  db: Db,
+  familyId: number,
+  overrides: { model: string; lives: PartLives }[],
+  userId: number | null = null,
+): Promise<void> {
+  if (overrides.length === 0) return;
+  await db.transaction(async (tx) => {
+    const t = tx as unknown as Db;
+    const members = await t
+      .select({ model: cartridgeFamilyModels.model })
+      .from(cartridgeFamilyModels)
+      .where(eq(cartridgeFamilyModels.familyId, familyId));
+    const inFamily = new Set(members.map((m) => m.model));
+    const wanted = overrides.filter((o) => inFamily.has(o.model));
+    if (wanted.length === 0) return;
+    const saved = await t
+      .select()
+      .from(modelPartLives)
+      .where(inArray(modelPartLives.model, wanted.map((o) => o.model)));
+    const savedBy = new Map(saved.map((r) => [r.model, modelRowToLives(r)]));
+    for (const { model, lives } of wanted) {
+      const before = savedBy.get(model);
+      if (PART_LIFE_KEYS.every((k) => (before?.[k] ?? null) === lives[k])) continue;
+      await setModelPartLives(t, model, lives, userId);
+    }
+  });
+}
+
 /** A `model_part_lives` row as PartLives. */
 export function modelRowToLives(r: typeof modelPartLives.$inferSelect): PartLives {
   return {

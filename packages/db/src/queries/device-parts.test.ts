@@ -16,7 +16,7 @@ import {
 } from '../schema';
 import { createTestDb, type TestDb } from '../testing';
 import { getDeviceParts } from './device-parts';
-import { setFamilyPartLives, setModelPartLives } from './pm-queries';
+import { saveModelPartLivesForFamily, setFamilyPartLives, setModelPartLives } from './pm-queries';
 import { saveFamily } from './site-stock-actions';
 import { listFamilies } from './site-stock';
 
@@ -311,6 +311,60 @@ describe('getDeviceParts', () => {
       expect(Object.keys(fam.modelPartLives)).toEqual(['bizhub C3350i']);
       expect(fam.modelPartLives['bizhub C3350i']!.drumK).toBe(170_000);
       expect(fam.modelPartLives['bizhub C3350i']!.fuser).toBeNull();
+    });
+
+    describe('saveModelPartLivesForFamily', () => {
+      const NULLS = { drumK: null, drumCmy: null, developerK: null, developerCmy: null, transferBelt: null, transferRoller: null, fuser: null };
+      const user = async () => (await t.db.insert(users).values({ username: 'a', passwordHash: 'x' }).returning())[0]!.id;
+      const audits = () => t.db.select().from(auditLog);
+
+      it('ignores a model that is not in the family', async () => {
+        const uid = await user();
+        await saveModelPartLivesForFamily(t.db, famId, [{ model: 'bizhub NotInFamily', lives: { ...NULLS, drumK: 1 } }], uid);
+        expect(await t.db.select().from(modelPartLives)).toHaveLength(0);
+        expect(await audits()).toHaveLength(0);
+      });
+
+      it('writes and audits a changed model once', async () => {
+        const uid = await user();
+        await saveModelPartLivesForFamily(t.db, famId, [{ model: 'bizhub C3350i', lives: { ...NULLS, drumK: 170_000 } }], uid);
+        expect(await t.db.select().from(modelPartLives)).toMatchObject([{ model: 'bizhub C3350i', lifeDrumK: 170_000, lifeFuser: null }]);
+        const rows = await audits();
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({ userId: uid, action: 'model.part_lives', details: { model: 'bizhub C3350i' } });
+      });
+
+      it('skips an unchanged model: no write, no audit', async () => {
+        const uid = await user();
+        await setModelPartLives(t.db, 'bizhub C3350i', { drumK: 170_000 });
+        const [before] = await t.db.select().from(modelPartLives);
+        await saveModelPartLivesForFamily(t.db, famId, [{ model: 'bizhub C3350i', lives: { ...NULLS, drumK: 170_000 } }], uid);
+        const [after] = await t.db.select().from(modelPartLives);
+        expect(after!.updatedAt).toEqual(before!.updatedAt);
+        expect(await audits()).toHaveLength(0);
+      });
+
+      it('all blank on a model with an override clears it (and audits)', async () => {
+        const uid = await user();
+        await setModelPartLives(t.db, 'bizhub C3350i', { drumK: 170_000 });
+        await saveModelPartLivesForFamily(t.db, famId, [{ model: 'bizhub C3350i', lives: NULLS }], uid);
+        expect(await t.db.select().from(modelPartLives)).toHaveLength(0);
+        expect(await audits()).toHaveLength(1);
+      });
+
+      it('all blank on a model with no override writes nothing', async () => {
+        const uid = await user();
+        await saveModelPartLivesForFamily(t.db, famId, [{ model: 'bizhub C3350i', lives: NULLS }], uid);
+        expect(await t.db.select().from(modelPartLives)).toHaveLength(0);
+        expect(await audits()).toHaveLength(0);
+      });
+
+      it('rejects a bad life and writes nothing', async () => {
+        await expect(
+          saveModelPartLivesForFamily(t.db, famId, [{ model: 'bizhub C3350i', lives: { ...NULLS, drumK: 0 } }], null),
+        ).rejects.toMatchObject({ code: 'invalid_part_life' });
+        expect(await t.db.select().from(modelPartLives)).toHaveLength(0);
+      });
     });
   });
 });
