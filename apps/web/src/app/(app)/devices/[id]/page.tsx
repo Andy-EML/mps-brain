@@ -43,6 +43,7 @@ import { OrderHistory } from '@/components/order-history';
 import { PageHeader } from '@/components/page-header';
 import { PartsPanel } from '@/components/parts-panel';
 import { PmCard } from '@/components/pm-card';
+import { ProfitabilityCard } from '@/components/profitability-card';
 import { replenishmentErrorMessage } from '@/components/replenishment';
 import { SelfManagedBadge } from '@/components/self-managed-badge';
 import { SelfManagedSwitch } from '@/components/self-managed-switch';
@@ -545,6 +546,12 @@ export default async function DeviceDetailPage({ params, searchParams }: PagePro
             qualifyingMinutes={pmSettings.qualifyingMinutes}
             timeCapMonths={pmSettings.timeCapMonths}
           />
+
+          {/* Invoice lines hang off the Vantage equipment: an unlinked device gets no card at all. Keyed so
+              moving to another device starts fresh rather than showing this one's figures dimmed. */}
+          {vantageEquipmentId != null ? (
+            <ProfitabilityCard key={vantageEquipmentId} vantageEquipmentId={vantageEquipmentId} />
+          ) : null}
 
           <Card
             title="Counter history"
