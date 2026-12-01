@@ -63,6 +63,12 @@ describe('mapInvoiceLine', () => {
     expect(row.vantageEquipmentId).toBeNull();
   });
 
+  it('returns null for a missing or malformed invoice date', () => {
+    for (const InvoiceDate of [undefined, '', 'garbage']) {
+      expect(mapInvoiceLine(line({ Invoice: { Id: 1, Reference: '1', InvoiceDate } }), new Map(), syncedAt)).toBeNull();
+    }
+  });
+
   it('returns null without Invoice', () => {
     expect(mapInvoiceLine(line({ Invoice: null }), new Map(), syncedAt)).toBeNull();
   });

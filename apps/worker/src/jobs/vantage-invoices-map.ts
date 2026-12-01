@@ -33,13 +33,15 @@ export function mapInvoiceLine(
   const lineId = getNumber(raw, 'Id');
   const invoiceId = getNumber(invoice, 'Id');
   if (lineId === null || invoiceId === null) return null;
+  const invoiceDate = (getString(invoice, 'InvoiceDate') ?? '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(invoiceDate)) return null;
   const reference = getString(invoice, 'Reference') ?? '';
   const part = getString(raw, 'ItemPartNumber');
   return {
     lineId,
     invoiceId,
     invoiceReference: reference,
-    invoiceDate: (getString(invoice, 'InvoiceDate') ?? '').slice(0, 10),
+    invoiceDate,
     isDraft: reference.startsWith('_'),
     isCredit: getBool(invoice, 'IsCredit') ?? false,
     lineType: getString(raw, 'Type') ?? '',
