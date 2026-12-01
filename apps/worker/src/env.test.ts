@@ -21,6 +21,7 @@ describe('loadEnv', () => {
       DRMS_PULL_CRON: '15 * * * *',
       ALARMS_CRON: '*/30 * * * *',
       ORDERS_CRON: '20 * * * *',
+      INVOICES_CRON: '10 * * * *',
       SCHEDULE_CRON: '*/30 6-19 * * *',
       ENGINEERS_CRON: '15 3 * * *',
       ALERT_NOTES_CRON: '25 3 * * *',

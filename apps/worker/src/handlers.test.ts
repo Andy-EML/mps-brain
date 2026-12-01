@@ -36,7 +36,7 @@ describe('buildHandlers', () => {
     const handlers = buildHandlers({
       db: t.db,
       drms,
-      vantage: { ...vantage.client, listSalesOrders: async () => [], listEngineers: async () => [{ Id: 1, Name: 'A', IsActive: true }], searchNotes: async () => [], listCustomerPeople: async () => [], listScheduledWorkUnits: async () => [], findEquipmentBySerial: async () => [] } as unknown as VantageClient,
+      vantage: { ...vantage.client, listSalesOrders: async () => [], listEngineers: async () => [{ Id: 1, Name: 'A', IsActive: true }], searchNotes: async () => [], listCustomerPeople: async () => [], listScheduledWorkUnits: async () => [], listInvoiceLines: async () => [], listItems: async () => [], listItemTypes: async () => [], findEquipmentBySerial: async () => [] } as unknown as VantageClient,
       linkConfig: { erpIdField: 'id', customerErpField: 'reference' },
       tz: 'Europe/London',
       queueLinkRun: async () => {
@@ -105,6 +105,13 @@ describe('buildHandlers', () => {
       ['vantage-schedule', 'success'],
       ['postcode-lookup', 'success'],
     ]);
+  });
+
+  it('runs the vantage-invoices job wrapped in a sync run', async () => {
+    const { handlers } = setup(new Date('2026-12-01T10:00:00Z'));
+    await handlers['vantage-invoices']({});
+    const runs = await t.db.select().from(syncRuns).orderBy(syncRuns.id);
+    expect(runs.map((r) => [r.job, r.status])).toEqual([['vantage-invoices', 'success']]);
   });
 
   it('forces a full vantage pull on Sundays (London time)', async () => {

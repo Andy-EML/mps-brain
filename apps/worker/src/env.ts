@@ -24,6 +24,8 @@ const envSchema = z.object({
   CONTRACTS_CRON: z.string().min(1).default('55 2 * * *'),
   /** Vantage work visits (12-month window, incremental). Nightly, after contracts. */
   WORK_CRON: z.string().min(1).default('5 3 * * *'),
+  /** Vantage invoice lines for machine profitability (batched; the job skips 02:00-03:59 local itself). Hourly. */
+  INVOICES_CRON: z.string().min(1).default('10 * * * *'),
   /** Vantage scheduled field calls for today and tomorrow (PM planner Upcoming jobs): every 30 min, 06:00-19:30. */
   SCHEDULE_CRON: z.string().min(1).default('*/30 6-19 * * *'),
   /** Vantage engineers (PM planner). Nightly. */

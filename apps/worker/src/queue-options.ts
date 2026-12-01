@@ -31,6 +31,7 @@ export const QUEUE_OPTIONS: Record<QueueName, WorkerQueueOptions> = {
   [QUEUES.vantageMeters]: stately(QUEUES.vantageMeters, 3600),
   [QUEUES.vantageContracts]: stately(QUEUES.vantageContracts, 3600),
   [QUEUES.vantageWork]: stately(QUEUES.vantageWork, 3600),
+  [QUEUES.vantageInvoices]: stately(QUEUES.vantageInvoices, 1800),
   [QUEUES.vantageEngineers]: stately(QUEUES.vantageEngineers, 3600),
   [QUEUES.vantageAlertNotes]: stately(QUEUES.vantageAlertNotes, 3600),
   [QUEUES.vantageSchedule]: stately(QUEUES.vantageSchedule, 1800),

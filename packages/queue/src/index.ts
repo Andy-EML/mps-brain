@@ -13,6 +13,8 @@ export const QUEUES = {
   vantageContracts: 'vantage-contracts',
   /** Nightly: Vantage work visits for the last 12 months (PM due). */
   vantageWork: 'vantage-work',
+  /** Hourly (skipped 02:00-03:59): Vantage invoice lines in monthly batches (last 3 months daily, then backfill) for machine profitability. */
+  vantageInvoices: 'vantage-invoices',
   /** Nightly: Vantage engineers (id, name, active) for the PM planner. */
   vantageEngineers: 'vantage-engineers',
   /** Nightly: Vantage alert notes (popups) on customers and machines, found by keyword search. */

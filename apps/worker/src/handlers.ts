@@ -11,6 +11,7 @@ import { runDrmsSnapshot } from './jobs/drms-snapshot';
 import { runLinkRun } from './jobs/link-run';
 import { runReplenishEvaluate } from './jobs/replenish-evaluate';
 import { runVantageContracts } from './jobs/vantage-contracts';
+import { runVantageInvoices } from './jobs/vantage-invoices';
 import { runVantageMeters } from './jobs/vantage-meters';
 import { runPostcodeLookup } from './jobs/postcode-lookup';
 import { runVantageEngineers } from './jobs/vantage-engineers';
@@ -84,6 +85,10 @@ export function buildHandlers(deps: HandlerDeps): Record<QueueName, (data: JobDa
     },
     [QUEUES.vantageWork]: async () => {
       await withSyncRun(db, QUEUES.vantageWork, () => runVantageWork({ db, vantage, now }));
+    },
+    [QUEUES.vantageInvoices]: async () => {
+      // Read-only GETs of Vantage invoice lines, a month at a time; the profitability page reads them on demand.
+      await withSyncRun(db, QUEUES.vantageInvoices, () => runVantageInvoices({ db, vantage, now, timeZone: tz }));
     },
     [QUEUES.vantageEngineers]: async () => {
       await withSyncRun(db, QUEUES.vantageEngineers, () => runVantageEngineers({ db, vantage, now }));

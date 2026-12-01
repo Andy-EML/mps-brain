@@ -12,7 +12,7 @@ export interface JobResult {
    * `alertsSkippedDueToOutage` — "0 opened" and "0 opened because collection stopped" are
    * different facts and 0/1 would not say which.
    */
-  stats: Record<string, number | boolean>;
+  stats: Record<string, number | boolean | string>;
   errorSample?: string;
 }
 

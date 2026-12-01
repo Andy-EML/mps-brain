@@ -14,6 +14,7 @@ describe('QUEUE_OPTIONS', () => {
       [QUEUES.vantageMeters]: { name: 'vantage-meters', policy: 'stately', retryLimit: 0, expireInSeconds: 3600 },
       [QUEUES.vantageContracts]: { name: 'vantage-contracts', policy: 'stately', retryLimit: 0, expireInSeconds: 3600 },
       [QUEUES.vantageWork]: { name: 'vantage-work', policy: 'stately', retryLimit: 0, expireInSeconds: 3600 },
+      [QUEUES.vantageInvoices]: { name: 'vantage-invoices', policy: 'stately', retryLimit: 0, expireInSeconds: 1800 },
       [QUEUES.vantageEngineers]: { name: 'vantage-engineers', policy: 'stately', retryLimit: 0, expireInSeconds: 3600 },
       [QUEUES.vantageAlertNotes]: { name: 'vantage-alert-notes', policy: 'stately', retryLimit: 0, expireInSeconds: 3600 },
       [QUEUES.vantageSchedule]: { name: 'vantage-schedule', policy: 'stately', retryLimit: 0, expireInSeconds: 1800 },

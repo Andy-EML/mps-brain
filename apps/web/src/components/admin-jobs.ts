@@ -224,6 +224,14 @@ export const JOB_CARDS: readonly JobCard[] = [
     external: true,
   },
   {
+    queue: QUEUES.vantageInvoices,
+    title: 'Vantage invoice lines',
+    description:
+      'Fetches invoice lines from Vantage a month at a time for machine profitability: the last 3 months once a day, then older months back to the earliest active contract (up to 6 years), newest first. A month is replaced whole, so deleted lines disappear. Skipped between 02:00 and 03:59. Read-only.',
+    schedule: 'Hourly, at 10 past (worker default; INVOICES_CRON overrides it)',
+    external: true,
+  },
+  {
     queue: QUEUES.vantageEngineers,
     title: 'Vantage engineers',
     description:
@@ -299,6 +307,7 @@ export const RUN_ALL_QUEUES: readonly QueueName[] = [
   QUEUES.vantageMeters,
   QUEUES.vantageContracts,
   QUEUES.vantageWork,
+  QUEUES.vantageInvoices,
   QUEUES.vantageEngineers,
   QUEUES.vantageAlertNotes,
   QUEUES.vantageSchedule,

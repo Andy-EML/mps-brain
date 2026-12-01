@@ -111,7 +111,7 @@ describe('statLines', () => {
 });
 
 describe('JOB_CARDS', () => {
-  it('covers all sixteen queues and flags the ones that call an external API', () => {
+  it('covers all seventeen queues and flags the ones that call an external API', () => {
     expect(JOB_CARDS.map((c) => c.queue)).toEqual([
       'vantage-pull',
       'drms-pull',
@@ -122,6 +122,7 @@ describe('JOB_CARDS', () => {
       'vantage-meters',
       'vantage-contracts',
       'vantage-work',
+      'vantage-invoices',
       'vantage-engineers',
       'vantage-alert-notes',
       'vantage-schedule',
@@ -140,6 +141,7 @@ describe('JOB_CARDS', () => {
     expect(api).toMatchObject({
       'vantage-pull': 'Vantage',
       'drms-pull': 'DRMS',
+      'vantage-invoices': 'Vantage',
       'vantage-engineers': 'Vantage',
       'vantage-alert-notes': 'Vantage',
       'vantage-schedule': 'Vantage',

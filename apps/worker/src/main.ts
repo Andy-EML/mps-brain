@@ -47,6 +47,7 @@ async function main(): Promise<void> {
   await boss.schedule(QUEUES.vantageMeters, env.METERS_CRON, {}, { tz });
   await boss.schedule(QUEUES.vantageContracts, env.CONTRACTS_CRON, {}, { tz });
   await boss.schedule(QUEUES.vantageWork, env.WORK_CRON, {}, { tz });
+  await boss.schedule(QUEUES.vantageInvoices, env.INVOICES_CRON, {}, { tz });
   await boss.schedule(QUEUES.vantageSchedule, env.SCHEDULE_CRON, {}, { tz });
   await boss.schedule(QUEUES.vantageEngineers, env.ENGINEERS_CRON, {}, { tz });
   await boss.schedule(QUEUES.vantageAlertNotes, env.ALERT_NOTES_CRON, {}, { tz });
