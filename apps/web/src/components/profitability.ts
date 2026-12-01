@@ -1,8 +1,10 @@
 import type { AttributedLine, ProfitPeriod } from '@mps/core';
+import type { CustomerProfit, CustomerProfitRow } from '@mps/db/queries';
 import { pluralise } from '../lib/format';
 
 /**
- * Formatters and pure view helpers for the device page's Profitability card. Money is pounds
+ * Formatters and pure view helpers for the device page's Profitability card and the customer page's
+ * Profitability section. Money is pounds
  * (as `@mps/core` totals it); a per-click rate is pounds per click, shown in pence.
  */
 
@@ -163,4 +165,46 @@ export function lineRows(lines: AttributedLine[]): LineRow[] {
         note: a.note,
       };
     });
+}
+
+export interface CustomerRow {
+  vantageEquipmentId: number;
+  /** The model, else the serial, else `Equipment <id>`. */
+  name: string;
+  serial: string | null;
+  site: string | null;
+  income: string;
+  cost: string;
+  profit: string;
+  /** Profit below zero: shown in red. */
+  loss: boolean;
+  margin: string;
+  newInstall: string | null;
+}
+
+/**
+ * The customer section's machine table: losers first, then by equipment id. Machines with no invoice
+ * amounts in the period are left out (the section counts them instead).
+ */
+export function customerRows(data: CustomerProfit): CustomerRow[] {
+  return data.machines
+    .filter((m) => m.totals.incomeTotal !== 0 || m.totals.costTotal !== 0)
+    .sort((a, b) => a.totals.profit - b.totals.profit || a.vantageEquipmentId - b.vantageEquipmentId)
+    .map((m) => ({
+      vantageEquipmentId: m.vantageEquipmentId,
+      name: m.model ?? m.serial ?? `Equipment ${m.vantageEquipmentId}`,
+      serial: m.serial,
+      site: m.siteName,
+      income: money(m.totals.incomeTotal),
+      cost: money(m.totals.costTotal),
+      profit: money(m.totals.profit),
+      loss: m.totals.profit < 0,
+      margin: marginText(m.totals.marginPct),
+      newInstall: newInstallText(m.newInstallMonths),
+    }));
+}
+
+/** A head office view: the machines sit at more than one site, so the table names each one's site. */
+export function spansSites(machines: Pick<CustomerProfitRow, 'siteName'>[]): boolean {
+  return new Set(machines.map((m) => m.siteName)).size > 1;
 }

@@ -48,6 +48,7 @@ export interface CustomerProfit {
   totals: ProfitTotals;
   machines: CustomerProfitRow[];
   unallocated: { income: number; cost: number };
+  coverage: MachineProfit['coverage'];
 }
 
 type LineRow = typeof vantageInvoiceLines.$inferSelect;
@@ -243,5 +244,6 @@ export async function getCustomerProfit(db: Db, vantageCustomerId: number, perio
       income: round2(unallocatedLines.reduce((s, a) => s + a.income, 0)),
       cost: round2(unallocatedLines.reduce((s, a) => s + a.cost, 0)),
     },
+    coverage: await loadCoverage(db, from),
   };
 }

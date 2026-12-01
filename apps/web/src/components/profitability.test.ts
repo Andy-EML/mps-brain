@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { AttributedLine, ProfitLine } from '@mps/core';
+import { totalsFor, type AttributedLine, type ProfitLine, type ProfitTotals } from '@mps/core';
+import type { CustomerProfit, CustomerProfitRow } from '@mps/db/queries';
 import {
   bucketList,
   callsText,
   coverageNote,
+  customerRows,
   isProfitPeriod,
   lineRows,
   marginText,
@@ -15,6 +17,7 @@ import {
   periodLabel,
   perClickText,
   signedMoney,
+  spansSites,
 } from './profitability';
 
 const line = (over: Partial<ProfitLine> = {}): ProfitLine => ({
@@ -231,5 +234,78 @@ describe('lineRows', () => {
   it('gives every row a unique key', () => {
     const rows = lineRows([attributed({}, { lineId: 5 }), attributed({}, { lineId: 5 })]);
     expect(new Set(rows.map((r) => r.key)).size).toBe(2);
+  });
+});
+
+const totals = (over: Partial<ProfitTotals> = {}): ProfitTotals => ({ ...totalsFor([], []), ...over });
+
+const machine = (over: Partial<CustomerProfitRow> = {}): CustomerProfitRow => ({
+  vantageEquipmentId: 1,
+  serial: 'A1',
+  model: 'bizhub C300i',
+  siteName: 'Head Office',
+  totals: totals(),
+  newInstallMonths: null,
+  ...over,
+});
+
+const customer = (machines: CustomerProfitRow[]): CustomerProfit => ({
+  period: '12m',
+  from: new Date('2025-12-01T00:00:00Z'),
+  to: new Date('2026-12-01T00:00:00Z'),
+  totals: totals(),
+  machines,
+  unallocated: { income: 0, cost: 0 },
+  coverage: { floorMonth: '2024-01', backfillDone: true, fromLimited: false },
+});
+
+describe('customerRows', () => {
+  it('sorts losers first and tags new installs', () => {
+    const rows = customerRows(
+      customer([
+        machine({ vantageEquipmentId: 1, totals: totals({ incomeTotal: 4362, costTotal: 2121, profit: 2241, marginPct: 51.4 }) }),
+        machine({
+          vantageEquipmentId: 2,
+          serial: 'B2',
+          model: null,
+          siteName: 'Leeds',
+          totals: totals({ incomeTotal: 50, costTotal: 7127, profit: -7077, marginPct: -14154 }),
+          newInstallMonths: 7,
+        }),
+        machine({ vantageEquipmentId: 3, totals: totals({ incomeTotal: 100, costTotal: 100, profit: 0, marginPct: 0 }) }),
+      ]),
+    );
+    expect(rows.map((r) => r.vantageEquipmentId)).toEqual([2, 3, 1]);
+    expect(rows[0]).toEqual({
+      vantageEquipmentId: 2,
+      name: 'B2',
+      serial: 'B2',
+      site: 'Leeds',
+      income: '£50.00',
+      cost: '£7,127',
+      profit: '−£7,077',
+      loss: true,
+      margin: '−14154%',
+      newInstall: 'New install · 7 months',
+    });
+    expect(rows[2]).toMatchObject({ name: 'bizhub C300i', profit: '£2,241', loss: false, margin: '51%', newInstall: null });
+  });
+  it('leaves out machines with no invoice amounts in the period', () => {
+    const rows = customerRows(
+      customer([machine({ vantageEquipmentId: 1 }), machine({ vantageEquipmentId: 2, totals: totals({ costTotal: 12, profit: -12 }) })]),
+    );
+    expect(rows.map((r) => r.vantageEquipmentId)).toEqual([2]);
+  });
+  it('names a machine with neither model nor serial by its equipment id', () => {
+    const [row] = customerRows(customer([machine({ vantageEquipmentId: 9, model: null, serial: null, totals: totals({ incomeTotal: 1, profit: 1 }) })]));
+    expect(row!.name).toBe('Equipment 9');
+  });
+});
+
+describe('spansSites', () => {
+  it('is true only when the machines sit at more than one site', () => {
+    expect(spansSites([machine(), machine({ vantageEquipmentId: 2 })])).toBe(false);
+    expect(spansSites([machine(), machine({ vantageEquipmentId: 2, siteName: 'Leeds' })])).toBe(true);
+    expect(spansSites([])).toBe(false);
   });
 });

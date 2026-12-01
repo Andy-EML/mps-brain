@@ -105,6 +105,7 @@ describe('profitability queries', () => {
     expect(c.totals.incomeTotal).toBe(190);
     expect(c.totals.costTotal).toBe(110);
     expect(c.machines[0]!.serial).toBe('S2');
+    expect(c.coverage).toEqual({ floorMonth: null, backfillDone: false, fromLimited: true });
   });
 
   it('head office includes its sites', async () => {

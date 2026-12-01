@@ -19,6 +19,7 @@ import {
 import { cn } from 'cn';
 import { Breadcrumb } from '@/components/breadcrumb';
 import { CustomerContact } from '@/components/customer-contact';
+import { CustomerProfitability } from '@/components/customer-profitability';
 import { ResetCustomerDialog } from '@/components/customer-override-dialogs';
 import { customerHref, customerStockBadge, customersBackHref } from '@/components/customers';
 import { shelfHref } from '@/components/shelf';
@@ -124,10 +125,10 @@ function SettingValue({ label, own, fallback }: { label: string; own: string | n
 
 /**
  * `/customers/<id>`, for every signed-in user: one Vantage customer (a site, or a head office with
- * its sites) — its self-managed stock switch, customer-level replenishment settings, machines, the
- * last 12 months of toner orders, and its site stock shelves, all editable in place. A head office
- * page covers its own record and every site's. A customer deleted in Vantage 404s unless it has a
- * flag row; then it is shown, badged, so a flag left on it can be turned off.
+ * its sites) — its self-managed stock switch, customer-level replenishment settings, machines, their
+ * profitability, the last 12 months of toner orders, and its site stock shelves, all editable in
+ * place. A head office page covers its own record and every site's. A customer deleted in Vantage
+ * 404s unless it has a flag row; then it is shown, badged, so a flag left on it can be turned off.
  *
  * Errors come back from the reused actions as `?settingsError=<code>` (settings dialogs) or
  * `?error=<code>&errorFor=<form>[&shelf=<id>]` (shelf forms); the sentence is looked up here, so a
@@ -192,6 +193,12 @@ export default async function CustomerPage({ params, searchParams }: PageProps<'
   // Machines at this customer itself (a head office's sites have their own counts).
   const ownMachines = Math.max(0, devices.visible.length - customer.sites.reduce((n, s) => n + s.machines, 0));
   const anyColour = devices.visible.some((d) => d.isColour) || devices.hidden.some((d) => d.isColour);
+
+  // The Profitability card's machine links, by Vantage equipment id (machines with a DRMS device only).
+  const deviceLinks: Record<number, string> = {};
+  for (const d of [...devices.visible, ...devices.hidden]) {
+    if (d.vantageEquipmentId !== null) deviceLinks[d.vantageEquipmentId] = deviceHref(d.drmsId, 'customers', here);
+  }
 
   const machineOf: Record<number, OrderMachine | null> = Object.fromEntries(
     orders.map((o) => [
@@ -434,6 +441,10 @@ export default async function CustomerPage({ params, searchParams }: PageProps<'
               <DeviceTable rows={devices.hidden} now={now} from="customers" back={here} className="border-t border-line" />
             </details>
           ) : null}
+        </Card>
+
+        <Card title="Profitability" meta={isHeadOffice ? 'all sites' : null}>
+          <CustomerProfitability vantageCustomerId={id} deviceLinks={deviceLinks} />
         </Card>
 
         <Card
