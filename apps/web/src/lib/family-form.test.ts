@@ -87,6 +87,7 @@ describe('parseFamilyForm', () => {
       notes: 'TN-328',
       pmIntervalPages: null,
       partLives: { drumK: null, drumCmy: null, developerK: null, developerCmy: null, transferBelt: null, transferRoller: null, fuser: null },
+      modelPartLives: [],
     });
   });
 
@@ -154,6 +155,47 @@ describe('rated part lives', () => {
   it('refuses zero, decimals and words', () => {
     for (const raw of ['0', '1.5', 'lots', '-3']) {
       expect(codeOf(() => lives([['life-fuser', raw]]))).toBe('bad_value');
+    }
+  });
+});
+
+describe('per-model part lives', () => {
+  const NULLS = { drumK: null, drumCmy: null, developerK: null, developerCmy: null, transferBelt: null, transferRoller: null, fuser: null };
+  const models = (rows: [string, string][], kind = 'colour') =>
+    parseFamilyForm(form([['id', '3'], ['name', 'A'], ['kind', kind], ...rows])).modelPartLives;
+
+  it('no model rows posted → none', () => {
+    expect(models([])).toEqual([]);
+  });
+
+  it('blank inputs → all-null lives for that model (use the family figure)', () => {
+    expect(models([['model-life-0-model', 'bizhub C450i'], ['model-life-0-drumK', ''], ['model-life-0-fuser', '  ']])).toEqual([
+      { model: 'bizhub C450i', lives: NULLS },
+    ]);
+  });
+
+  it('"170000" is parsed, per row', () => {
+    expect(
+      models([
+        ['model-life-0-model', 'bizhub C450i'],
+        ['model-life-0-drumK', '170000'],
+        ['model-life-1-model', 'bizhub C550i'],
+        ['model-life-1-fuser', '600,000'],
+      ]),
+    ).toEqual([
+      { model: 'bizhub C450i', lives: { ...NULLS, drumK: 170000 } },
+      { model: 'bizhub C550i', lives: { ...NULLS, fuser: 600000 } },
+    ]);
+  });
+
+  it('clears the colour drum and developer lives of a mono family', () => {
+    const [row] = models([['model-life-0-model', 'bizhub 4050i'], ['model-life-0-drumK', '90000'], ['model-life-0-drumCmy', '50000']], 'mono');
+    expect(row!.lives).toMatchObject({ drumK: 90000, drumCmy: null });
+  });
+
+  it('refuses "0", "12.5" and "abc" with the part-life error', () => {
+    for (const raw of ['0', '12.5', 'abc']) {
+      expect(codeOf(() => models([['model-life-0-model', 'bizhub C450i'], ['model-life-0-drumK', raw]]))).toBe('bad_value');
     }
   });
 });

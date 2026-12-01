@@ -15,7 +15,10 @@ import { familyCarries, parseModels } from './family-fields';
  *   alongside the `saveFamily` arguments as `pmIntervalPages`;
  * - `life-<key>` for each rated part life (drumK, drumCmy, developerK, developerCmy, transferBelt,
  *   transferRoller, fuser): blank for "not known", otherwise whole pages. Saved separately
- *   (`setFamilyPartLives`), so they ride alongside as `partLives`.
+ *   (`setFamilyPartLives`), so they ride alongside as `partLives`;
+ * - per-model overrides of those lives: for row `<i>`, a hidden `model-life-<i>-model` and
+ *   `model-life-<i>-<key>` for each key, blank for "use the family figure". Saved separately
+ *   (`setModelPartLives`), so they ride alongside as `modelPartLives`.
  *
  * Pure. Throws `SiteStockError` with the queries' own codes, so the action handles both alike;
  * `saveFamily` validates again.
@@ -64,7 +67,38 @@ export function parsePartLife(raw: string): number | null {
   return Number(text);
 }
 
-export type ParsedFamilyForm = Omit<SaveFamilyArgs, 'userId' | 'now'> & { pmIntervalPages: number | null; partLives: PartLives };
+export type ParsedFamilyForm = Omit<SaveFamilyArgs, 'userId' | 'now'> & {
+  pmIntervalPages: number | null;
+  partLives: PartLives;
+  modelPartLives: { model: string; lives: PartLives }[];
+};
+
+/** Part lives from `<prefix><key>` fields; a mono family's colour drum and developer are cleared whatever was posted. */
+function parseLives(formData: FormData, prefix: string, isColour: boolean): PartLives {
+  const lives = {} as PartLives;
+  for (const k of PART_LIFE_KEYS) {
+    lives[k] = !isColour && (k === 'drumCmy' || k === 'developerCmy') ? null : parsePartLife(text(formData, `${prefix}${k}`));
+  }
+  return lives;
+}
+
+/** The per-model override rows, in posted order; a blank or repeated model name is skipped. */
+function parseModelPartLives(formData: FormData, isColour: boolean): { model: string; lives: PartLives }[] {
+  const rows: { index: number; model: string }[] = [];
+  for (const key of new Set(formData.keys())) {
+    const match = /^model-life-(\d{1,4})-model$/.exec(key);
+    if (match) rows.push({ index: Number(match[1]), model: text(formData, key) });
+  }
+  rows.sort((a, b) => a.index - b.index);
+  const seen = new Set<string>();
+  const out: { model: string; lives: PartLives }[] = [];
+  for (const { index, model } of rows) {
+    if (model === '' || seen.has(model)) continue;
+    seen.add(model);
+    out.push({ model, lives: parseLives(formData, `model-life-${index}-`, isColour) });
+  }
+  return out;
+}
 
 export function parseFamilyForm(formData: FormData): ParsedFamilyForm {
   const isColour = text(formData, 'kind') !== 'mono';
@@ -77,11 +111,9 @@ export function parseFamilyForm(formData: FormData): ParsedFamilyForm {
     ratedYield[c] = familyCarries(isColour, c) ? parseYield(text(formData, `yield-${c}`)) : null;
   }
 
-  const partLives = {} as PartLives;
-  for (const k of PART_LIFE_KEYS) {
-    // A mono family has no colour drums or developers, so those lives are cleared whatever the form says.
-    partLives[k] = !isColour && (k === 'drumCmy' || k === 'developerCmy') ? null : parsePartLife(text(formData, `life-${k}`));
-  }
+  // A mono family has no colour drums or developers, so those lives are cleared whatever the form says.
+  const partLives = parseLives(formData, 'life-', isColour);
+  const modelPartLives = parseModelPartLives(formData, isColour);
 
   const id = parseFamilyId(formData);
   return {
@@ -93,6 +125,7 @@ export function parseFamilyForm(formData: FormData): ParsedFamilyForm {
     notes: text(formData, 'notes'),
     pmIntervalPages: parsePmInterval(text(formData, 'pmInterval')),
     partLives,
+    modelPartLives,
   };
 }
 

@@ -114,9 +114,12 @@ export default async function CartridgeFamiliesPage({ searchParams }: PageProps<
                           PM every {formatNumber(f.pmIntervalPages)} pages
                         </p>
                       ) : null}
-                      {Object.values(f.partLives).some((v) => v !== null) ? (
+                      {Object.values(f.partLives).some((v) => v !== null) || Object.keys(f.modelPartLives).length > 0 ? (
                         <p className="mt-0.5 text-[12px] text-muted-foreground">
                           Part lives set: {Object.values(f.partLives).filter((v) => v !== null).length} of 7
+                          {Object.keys(f.modelPartLives).length > 0
+                            ? `, ${Object.keys(f.modelPartLives).length} model override${Object.keys(f.modelPartLives).length === 1 ? '' : 's'}`
+                            : null}
                         </p>
                       ) : null}
                     </td>

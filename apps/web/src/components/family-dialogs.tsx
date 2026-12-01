@@ -4,7 +4,7 @@ import { useId, useState, type KeyboardEvent } from 'react';
 import { useFormStatus } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { Pencil, Plus, Trash2, X } from 'lucide-react';
-import { PART_LIFE_KEYS, PART_LIFE_LABELS, REPLENISH_COLOURS, type PartLifeKey, type ReplenishColour } from '@mps/core';
+import { PART_LIFE_KEYS, PART_LIFE_LABELS, REPLENISH_COLOURS, type PartLifeKey, type PartLives, type ReplenishColour } from '@mps/core';
 import type { FamilySummary } from '@mps/db/queries';
 import { cn } from 'cn';
 import { deleteFamilyAction, saveFamilyAction } from '@/app/(app)/settings/cartridge-families/actions';
@@ -70,7 +70,18 @@ interface FamilyState {
   yields: Record<ReplenishColour, string>;
   pmInterval: string;
   lives: Record<PartLifeKey, string>;
+  /** Per-model overrides of `lives`, keyed by model; blank = use the family figure. */
+  modelLives: Record<string, Record<PartLifeKey, string>>;
   notes: string;
+}
+
+function livesText(lives: PartLives | undefined): Record<PartLifeKey, string> {
+  const out = {} as Record<PartLifeKey, string>;
+  for (const k of PART_LIFE_KEYS) {
+    const v = lives?.[k];
+    out[k] = v == null ? '' : String(v);
+  }
+  return out;
 }
 
 function initialState(family: FamilySummary | undefined): FamilyState {
@@ -79,18 +90,16 @@ function initialState(family: FamilySummary | undefined): FamilyState {
     const v = family?.ratedYield[c];
     yields[c] = v === undefined ? '' : String(v);
   }
-  const lives = {} as Record<PartLifeKey, string>;
-  for (const k of PART_LIFE_KEYS) {
-    const v = family?.partLives[k];
-    lives[k] = v == null ? '' : String(v);
-  }
+  const modelLives: Record<string, Record<PartLifeKey, string>> = {};
+  for (const m of family?.models ?? []) modelLives[m] = livesText(family?.modelPartLives[m]);
   return {
     name: family?.name ?? '',
     isColour: family?.isColour ?? true,
     models: family?.models ?? [],
     yields,
     pmInterval: family?.pmIntervalPages == null ? '' : String(family.pmIntervalPages),
-    lives,
+    lives: livesText(family?.partLives),
+    modelLives,
     notes: family?.notes ?? '',
   };
 }
@@ -152,6 +161,12 @@ export function FamilyDialog({ family, unmapped, error }: FamilyDialogProps) {
     }
   }
 
+  // Per-model overrides: only models already saved in this family (and still chips), so a new
+  // family shows none. The action writes them only for models in the family it saved.
+  const overrideModels = family ? family.models.filter((m) => state.models.includes(m)) : [];
+  const shownLifeKeys = PART_LIFE_KEYS.filter((k) => state.isColour || (k !== 'drumCmy' && k !== 'developerCmy'));
+  const hasOverride = family ? Object.keys(family.modelPartLives).length > 0 : false;
+
   const needle = typed.trim().toLowerCase();
   const suggestions = unmapped
     .filter((u) => !state.models.includes(u.model) && (needle === '' || u.model.toLowerCase().includes(needle)))
@@ -170,7 +185,7 @@ export function FamilyDialog({ family, unmapped, error }: FamilyDialogProps) {
           Add family
         </DialogTrigger>
       )}
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{family ? `Edit ${family.name}` : 'Add a cartridge family'}</DialogTitle>
           <DialogDescription>
@@ -334,7 +349,7 @@ export function FamilyDialog({ family, unmapped, error }: FamilyDialogProps) {
               Used for the estimated life left on the device page, PM list and planner. Leave blank when not known.
             </p>
             <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-3">
-              {PART_LIFE_KEYS.filter((k) => state.isColour || (k !== 'drumCmy' && k !== 'developerCmy')).map((k) => (
+              {shownLifeKeys.map((k) => (
                 <label key={k} className="flex flex-col gap-1 text-[12px] text-muted-foreground">
                   {PART_LIFE_LABELS[k]}
                   <Input
@@ -350,6 +365,48 @@ export function FamilyDialog({ family, unmapped, error }: FamilyDialogProps) {
                 </label>
               ))}
             </div>
+            {overrideModels.length > 0 ? (
+              <details className="group mt-2" open={hasOverride}>
+                <summary className="cursor-pointer text-[13px] font-medium text-brand marker:content-none hover:underline">
+                  Different for some models
+                </summary>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  A model&rsquo;s own figure wins over the family&rsquo;s. Leave blank to use the family figure (shown faint).
+                </p>
+                <div className="mt-2 flex flex-col gap-3">
+                  {overrideModels.map((m, i) => (
+                    <div key={m} className="flex flex-col gap-1.5 rounded-lg border border-line px-2.5 py-2">
+                      <input type="hidden" name={`model-life-${i}-model`} value={m} />
+                      <span className="text-[12px] font-medium">{m}</span>
+                      <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 sm:grid-cols-4">
+                        {shownLifeKeys.map((k) => (
+                          <label key={k} className="flex flex-col gap-0.5 text-[11px] text-muted-foreground">
+                            {PART_LIFE_LABELS[k]}
+                            <Input
+                              name={`model-life-${i}-${k}`}
+                              type="number"
+                              inputMode="numeric"
+                              min={1}
+                              step={1}
+                              aria-label={`${m}: ${PART_LIFE_LABELS[k]}`}
+                              placeholder={state.lives[k] === '' ? '–' : state.lives[k]}
+                              value={state.modelLives[m]?.[k] ?? ''}
+                              onChange={(e) =>
+                                setState((s) => ({
+                                  ...s,
+                                  modelLives: { ...s.modelLives, [m]: { ...(s.modelLives[m] ?? livesText(undefined)), [k]: e.target.value } },
+                                }))
+                              }
+                              className="h-7 tabular"
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            ) : null}
           </fieldset>
 
           <div className="flex flex-col gap-1.5">
