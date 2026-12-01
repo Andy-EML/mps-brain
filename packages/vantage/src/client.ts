@@ -42,7 +42,7 @@ export interface MeterReadingListOptions {
 }
 
 /** Contract fields the DRMS registration rules read (`autoRegisterEligibility` in @mps/core). */
-const CONTRACT_SELECT = '$select=Id,Reference,StatusId,ExpiryDate,IsEvergreen,IsOnHold,CancellationDate,DeletedDate';
+const CONTRACT_SELECT = '$select=Id,Reference,StatusId,ExpiryDate,IsEvergreen,IsOnHold,CancellationDate,DeletedDate,StartDate';
 /**
  * Customer plus every contract reachable from the equipment, through its meters' charges and its
  * contract charges — the exact expand the hand-run batch selector used on 2026-09-21.
@@ -288,6 +288,21 @@ export function createVantageClient(opts: VantageClientOptions) {
     listCustomerPeople: () => odataList('customerperson'),
     /** Read-only: the dozen `MeterType`s with their class (Mono/Colour), deleted ones included. */
     listMeterTypes: () => odataList('MeterType', { includeDeleted: true, expand: 'Class($select=Id,Name)' }),
+    /**
+     * Read-only: invoice lines whose invoice date is in [from, to] (`YYYY-MM-DD`), with the invoice
+     * header and owning equipment. No `DeletedDate` filter on `InvoiceLine`, so `includeDeleted` only
+     * skips the automatic `deleteddate eq null`.
+     */
+    listInvoiceLines: (o: { from: string; to: string }) =>
+      odataList('InvoiceLine', {
+        includeDeleted: true,
+        filter: [`Invoice/InvoiceDate ge ${o.from} and Invoice/InvoiceDate le ${o.to}`],
+        expand: 'Invoice($select=Id,Reference,InvoiceDate,CustomerBillToId,IsCredit),OwnerEquipment($select=Id)',
+      }),
+    /** Read-only: every `Item` (id, part number, type), deleted ones included. */
+    listItems: () => odataList('Item', { select: 'Id,PartNumber,TypeId', includeDeleted: true }),
+    /** Read-only: every `ItemType`, deleted ones included. */
+    listItemTypes: () => odataList('ItemType', { includeDeleted: true }),
     /**
      * Read-only: notes matching one search word, every page (`GET /user/GetNotesViaKeyword`). Rows
      * are `NoteSearchResultComponent`s (Id, ParentId, ParentType, ParentReference, Text, IsAlert,

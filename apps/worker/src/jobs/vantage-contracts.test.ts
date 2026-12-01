@@ -22,6 +22,12 @@ describe('mapEquipmentContracts', () => {
     expect(rows.find((r) => r.contractId === 10)).toMatchObject({ vantageEquipmentId: 184, contractReference: 'C-10', isActive: true });
     expect(rows.find((r) => r.contractId === 11)).toMatchObject({ isActive: false });
   });
+  it('stores the contract start date', () => {
+    const withStart = { ...active, StartDate: '2024-03-01T00:00:00Z' };
+    const rows = mapEquipmentContracts(equipment(184, { Meters: [{ Charge: { Contract: withStart } }], ContractCharges: [{ Contract: cancelled }] }), NOW);
+    expect(rows.find((r) => r.contractId === 10)!.startDate).toEqual(new Date('2024-03-01T00:00:00Z'));
+    expect(rows.find((r) => r.contractId === 11)!.startDate).toBeNull();
+  });
   it('returns nothing without an equipment id', () => {
     expect(mapEquipmentContracts({ Meters: [] }, NOW)).toEqual([]);
   });

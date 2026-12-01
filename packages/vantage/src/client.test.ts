@@ -205,7 +205,7 @@ describe('Vantage client', () => {
       // Quotes in the serial are doubled for OData.
       expect(get.url.searchParams.get('$filter')).toBe("(serialnumber eq 'A7PU''0210') and (deleteddate eq null)");
       expect(get.url.searchParams.get('$select')).toBe('Id,SerialNumber,AssetNumber,CollectionMethod');
-      const c = '$select=Id,Reference,StatusId,ExpiryDate,IsEvergreen,IsOnHold,CancellationDate,DeletedDate';
+      const c = '$select=Id,Reference,StatusId,ExpiryDate,IsEvergreen,IsOnHold,CancellationDate,DeletedDate,StartDate';
       expect(get.url.searchParams.get('$expand')).toBe(
         `Customer($select=Id,Reference,Name),Meters($select=TypeId;$expand=Charge($select=Id;$expand=Contract(${c}))),ContractCharges($select=Id;$expand=Contract(${c}))`,
       );
@@ -230,10 +230,33 @@ describe('Vantage client', () => {
       expect(get.url.pathname).toBe('/Equipment');
       expect(get.url.searchParams.get('$select')).toBe('Id');
       expect(get.url.searchParams.get('$filter')).toContain('deleteddate eq null');
-      const c = '$select=Id,Reference,StatusId,ExpiryDate,IsEvergreen,IsOnHold,CancellationDate,DeletedDate';
+      const c = '$select=Id,Reference,StatusId,ExpiryDate,IsEvergreen,IsOnHold,CancellationDate,DeletedDate,StartDate';
       expect(get.url.searchParams.get('$expand')).toBe(
         `Meters($select=TypeId;$expand=Charge($select=Id;$expand=Contract(${c}))),ContractCharges($select=Id;$expand=Contract(${c}))`,
       );
+    });
+
+    it('listInvoiceLines requests InvoiceLine with the invoice-date window and expands', async () => {
+      const { client, calls } = make(({ url }) => (ok(url) ? session('t', '2026-09-17T10:30:00Z') : json({ value: [{ Id: 5 }] })));
+      expect(await client.listInvoiceLines({ from: '2026-10-01', to: '2026-10-31' })).toEqual([{ Id: 5 }]);
+      const get = calls[1]!;
+      expect(get.method).toBe('GET');
+      expect(get.url.pathname).toBe('/InvoiceLine');
+      const f = get.url.searchParams.get('$filter')!;
+      expect(f).toContain('Invoice/InvoiceDate ge 2026-10-01');
+      expect(f).toContain('Invoice/InvoiceDate le 2026-10-31');
+      expect(f).not.toContain('deleteddate');
+      expect(get.url.searchParams.get('$expand')).toContain('OwnerEquipment');
+    });
+
+    it('listItems and listItemTypes request Item and ItemType including deleted', async () => {
+      const { client, calls } = make(({ url }) => (ok(url) ? session('t', '2026-09-17T10:30:00Z') : json({ value: [] })));
+      await client.listItems();
+      expect(calls[1]!.url.pathname).toBe('/Item');
+      expect(calls[1]!.url.searchParams.get('$select')).toBe('Id,PartNumber,TypeId');
+      await client.listItemTypes();
+      expect(calls[2]!.url.pathname).toBe('/ItemType');
+      expect(calls[2]!.url.searchParams.get('$filter') ?? '').not.toContain('deleteddate');
     });
 
     it('listWorkUnits filters by date window and since', async () => {

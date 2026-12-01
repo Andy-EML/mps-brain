@@ -1,4 +1,4 @@
-import { AuthError, ParseError, RateLimitError, chunk, contractsOf, errorMessage, getNumber, getString, isActiveContract } from '@mps/core';
+import { AuthError, ParseError, RateLimitError, chunk, contractsOf, errorMessage, getField, getNumber, getString, isActiveContract, parseApiDate } from '@mps/core';
 import { vantageEquipmentContracts, type Db } from '@mps/db';
 import type { VantageClient, VantageRecord } from '@mps/vantage';
 import type { JobResult } from '../sync-runs';
@@ -18,6 +18,7 @@ export function mapEquipmentContracts(raw: VantageRecord, syncedAt: Date): (type
       contractId,
       contractReference: getString(c, 'Reference'),
       isActive: isActiveContract(c),
+      startDate: parseApiDate(getField(c, 'StartDate')),
       syncedAt,
     });
   }

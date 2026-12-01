@@ -172,6 +172,8 @@ export const vantageEquipmentContracts = pgTable(
     contractReference: text('contract_reference'),
     /** `isActiveContract` (@mps/core) at sync time. */
     isActive: boolean('is_active').notNull(),
+    /** `Contract.StartDate`. */
+    startDate: ts('start_date'),
     syncedAt: ts('synced_at').notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.vantageEquipmentId, t.contractId] })],
@@ -203,6 +205,41 @@ export const vantageWorkVisits = pgTable(
     syncedAt: ts('synced_at').notNull().defaultNow(),
   },
   (t) => [index('vantage_work_visits_equipment_start_idx').on(t.vantageEquipmentId, t.workStart)],
+);
+
+/** Vantage `InvoiceLine` (trimmed, no raw JSON) joined to its invoice header, for machine profitability. */
+export const vantageInvoiceLines = pgTable(
+  'vantage_invoice_lines',
+  {
+    lineId: integer('line_id').primaryKey(),
+    invoiceId: integer('invoice_id').notNull(),
+    invoiceReference: text('invoice_reference').notNull(),
+    /** `YYYY-MM-DD`. */
+    invoiceDate: date('invoice_date', { mode: 'string' }).notNull(),
+    isDraft: boolean('is_draft').notNull(),
+    isCredit: boolean('is_credit').notNull(),
+    lineType: text('line_type').notNull(),
+    parentId: integer('parent_id'),
+    vantageEquipmentId: integer('vantage_equipment_id'),
+    billToCustomerId: integer('bill_to_customer_id'),
+    itemPartNumber: text('item_part_number'),
+    itemTypeName: text('item_type_name'),
+    meterTypeName: text('meter_type_name'),
+    quantity: doublePrecision('quantity'),
+    netValue: doublePrecision('net_value').notNull().default(0),
+    netCost: doublePrecision('net_cost').notNull().default(0),
+    previousReading: doublePrecision('previous_reading'),
+    currentReading: doublePrecision('current_reading'),
+    details: text('details'),
+    workId: integer('work_id'),
+    salesOrderId: integer('sales_order_id'),
+    syncedAt: ts('synced_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('vantage_invoice_lines_equipment_date_idx').on(t.vantageEquipmentId, t.invoiceDate),
+    index('vantage_invoice_lines_customer_date_idx').on(t.billToCustomerId, t.invoiceDate),
+    index('vantage_invoice_lines_parent_idx').on(t.parentId),
+  ],
 );
 
 /** Vantage `Engineer` (id, name, active flag) for the PM planner. Replaced wholesale each night. */
