@@ -76,7 +76,8 @@ export const PLAN: FamilyLives[] = [
     overrides: [
       { models: /(C332[01]i|ineo\+3320i)$/i, lives: { drumK: k(155), transferBelt: k(155), transferRoller: k(155) } },
       { models: /(C335[01]i|ineo\+3350i|ineo\+3351)$/i, lives: { drumK: k(159), transferBelt: k(159), transferRoller: k(159) } },
-      { models: /C4050i$/i, lives: { drumK: k(168), drumCmy: k(55), transferBelt: k(168), transferRoller: k(168) } },
+      { models: /C405[01]i$/i, lives: { drumK: k(168), drumCmy: k(55), transferBelt: k(168), transferRoller: k(168) } },
+      { models: /C400[01]i$/i, lives: { drumK: k(161), drumCmy: k(55), transferBelt: k(161), transferRoller: k(161) } },
     ],
   },
   {
