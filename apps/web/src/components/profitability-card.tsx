@@ -48,6 +48,8 @@ export function ProfitabilityCard({ vantageEquipmentId }: { vantageEquipmentId: 
         if (r.ok) {
           setData(r.data);
           setError(null);
+          // 'ctd' can fall back to 12 months: keep the pill in step with the figures.
+          if (r.data.period !== period) setPeriod(r.data.period);
         } else {
           setError(r.error);
         }

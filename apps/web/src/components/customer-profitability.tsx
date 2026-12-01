@@ -121,7 +121,8 @@ function ProfitBody({ data, deviceLinks }: { data: CustomerProfit; deviceLinks: 
   const note = coverageNote(data.coverage);
   const rows = customerRows(data);
   const hasUnallocated = data.unallocated.income !== 0 || data.unallocated.cost !== 0;
-  if (rows.length === 0 && !hasUnallocated) {
+  const hasFormer = data.formerMachines.income !== 0 || data.formerMachines.cost !== 0;
+  if (rows.length === 0 && !hasUnallocated && !hasFormer) {
     return (
       <div className="border-t border-line px-5 py-8 text-center">
         <p className="text-sm text-muted-foreground">No invoices in this period</p>
@@ -197,11 +198,16 @@ function ProfitBody({ data, deviceLinks }: { data: CustomerProfit; deviceLinks: 
         </div>
       ) : null}
 
-      {hasUnallocated || idle > 0 ? (
+      {hasUnallocated || hasFormer || idle > 0 ? (
         <div className="space-y-1 border-t border-line px-5 py-3 text-[13px] text-muted-foreground">
           {hasUnallocated ? (
             <p className="tabular-nums">
               Unallocated (no machine): income {money(data.unallocated.income)}, cost {money(data.unallocated.cost)}
+            </p>
+          ) : null}
+          {hasFormer ? (
+            <p className="tabular-nums">
+              Former machines (moved or removed): income {money(data.formerMachines.income)}, cost {money(data.formerMachines.cost)}
             </p>
           ) : null}
           {idle > 0 ? (

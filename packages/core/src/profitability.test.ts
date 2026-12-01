@@ -134,6 +134,28 @@ describe('consolidated charges', () => {
     expect(draft.incomeTotal).toBe(0);
     expect(draft.costTotal).toBe(10);
   });
+
+  it('splits cost as well as income with the pence remainder on the last entry', () => {
+    const c = charge({ netValue: 100, netCost: 10.01 });
+    const out = attributeLines([c, entry(c, 1, 0, 1), entry(c, 2, 0, 1), entry(c, 3, 0, 1)]);
+    const shares = out.filter((a) => a.note === 'share of consolidated charge');
+    expect(shares.map((a) => a.income)).toEqual([33.33, 33.33, 33.34]);
+    expect(shares.map((a) => a.cost)).toEqual([3.34, 3.34, 3.33]);
+    const t = totalsFor(out, []);
+    expect(t.incomeTotal).toBe(100);
+    expect(t.costTotal).toBe(10.01);
+  });
+
+  it('negates the cost and pence remainder of a credited consolidated charge', () => {
+    const cc = charge({ isCredit: true, netValue: 100, netCost: 10.01 });
+    const out = attributeLines([cc, entry(cc, 1, 0, 1), entry(cc, 2, 0, 1), entry(cc, 3, 0, 1)]);
+    const shares = out.filter((a) => a.note === 'share of consolidated charge');
+    expect(shares.map((a) => a.income)).toEqual([-33.33, -33.33, -33.34]);
+    expect(shares.map((a) => a.cost)).toEqual([-3.34, -3.34, -3.33]);
+    const t = totalsFor(out, []);
+    expect(t.incomeTotal).toBe(-100);
+    expect(t.costTotal).toBe(-10.01);
+  });
 });
 
 describe('clicks', () => {

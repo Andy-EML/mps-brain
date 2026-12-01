@@ -256,6 +256,7 @@ const customer = (machines: CustomerProfitRow[]): CustomerProfit => ({
   totals: totals(),
   machines,
   unallocated: { income: 0, cost: 0 },
+  formerMachines: { income: 0, cost: 0, machines: 0 },
   coverage: { floorMonth: '2024-01', backfillDone: true, fromLimited: false },
 });
 

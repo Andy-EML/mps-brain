@@ -139,7 +139,30 @@ describe('profitability queries', () => {
     ]);
     const c = await getCustomerProfit(t.db, 10, '12m', TODAY);
     expect(c.unallocated).toEqual({ income: 0, cost: 0 });
-    expect(c.totals.incomeTotal).toBe(0);
+    expect(c.formerMachines).toEqual({ income: 100, cost: 0, machines: 1 });
+    expect(c.totals.incomeTotal).toBe(100);
+  });
+
+  it('machine billed to the customer that moved away counts once as a former machine', async () => {
+    await equipment(1, 10);
+    await equipment(2, 11); // moved to customer 11
+    await lines([
+      line({ vantageEquipmentId: 1, netValue: 100, netCost: 30, billToCustomerId: 10 }),
+      line({ vantageEquipmentId: 2, netValue: 60, netCost: 20, billToCustomerId: 10 }),
+      // consolidated charge billed to 10 split over a current and a former machine
+      line({ lineId: 500, lineType: 'MeterConsolidatedCharge', netValue: 100, netCost: 10, billToCustomerId: 10 }),
+      line({ lineId: 501, lineType: 'MeterConsolidatedEntry', parentId: 500, vantageEquipmentId: 1, meterTypeName: 'Black', previousReading: 0, currentReading: 100 }),
+      line({ lineId: 502, lineType: 'MeterConsolidatedEntry', parentId: 500, vantageEquipmentId: 2, meterTypeName: 'Black', previousReading: 0, currentReading: 100 }),
+    ]);
+    const c = await getCustomerProfit(t.db, 10, '12m', TODAY);
+    expect(c.machines.map((m) => m.vantageEquipmentId)).toEqual([1]);
+    expect(c.machines[0]!.totals.incomeTotal).toBe(150); // 100 + half of the charge
+    expect(c.formerMachines).toEqual({ income: 110, cost: 25, machines: 1 }); // 60 + 50, 20 + 5
+    expect(c.totals.incomeTotal).toBe(260);
+    expect(c.totals.costTotal).toBe(60);
+    const other = await getCustomerProfit(t.db, 11, '12m', TODAY);
+    expect(other.formerMachines).toEqual({ income: 0, cost: 0, machines: 0 });
+    expect(other.machines[0]!.totals.incomeTotal).toBe(110); // current owner sees the machine's whole history
   });
 
   it('machine that moved customer keeps its history', async () => {

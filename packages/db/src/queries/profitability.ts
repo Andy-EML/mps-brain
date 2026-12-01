@@ -48,6 +48,8 @@ export interface CustomerProfit {
   totals: ProfitTotals;
   machines: CustomerProfitRow[];
   unallocated: { income: number; cost: number };
+  /** Billed to this customer but on machines no longer in its scope (moved, swapped, deleted). */
+  formerMachines: { income: number; cost: number; machines: number };
   coverage: MachineProfit['coverage'];
 }
 
@@ -208,12 +210,30 @@ export async function getCustomerProfit(db: Db, vantageCustomerId: number, perio
   for (const ids of chunk(orphanCharges, CHUNK)) {
     for (const r of await db.select().from(vantageInvoiceLines).where(inArray(vantageInvoiceLines.parentId, ids))) rows.set(r.lineId, r);
   }
+  // Lines billed to this customer on machines that are no longer theirs (moved, swapped, deleted).
+  const billedRows = await db
+    .select()
+    .from(vantageInvoiceLines)
+    .where(
+      and(
+        inArray(vantageInvoiceLines.billToCustomerId, scope),
+        sql`${vantageInvoiceLines.vantageEquipmentId} is not null`,
+        gte(vantageInvoiceLines.invoiceDate, fromDay),
+        lte(vantageInvoiceLines.invoiceDate, toDay),
+      ),
+    );
+  for (const r of billedRows) if (r.vantageEquipmentId !== null && !idSet.has(r.vantageEquipmentId)) rows.set(r.lineId, r);
   const scopeSet = new Set(scope);
-  const unallocatedLines = attributeLines([...rows.values()].map(toProfitLine)).filter((a) => {
-    if (a.equipmentId !== null) return false;
-    const billTo = rows.get(a.line.lineId)?.billToCustomerId ?? null;
+  const billedToScope = (lineId: number): boolean => {
+    const billTo = rows.get(lineId)?.billToCustomerId ?? null;
     return billTo !== null && scopeSet.has(billTo);
-  });
+  };
+  const attributedAll = attributeLines([...rows.values()].map(toProfitLine));
+  const unallocatedLines = attributedAll.filter((a) => a.equipmentId === null && billedToScope(a.line.lineId));
+  // Shares and plain lines on machines outside the current set, billed to the scope. Entries carry no money.
+  const formerLines = attributedAll.filter(
+    (a) => a.equipmentId !== null && !idSet.has(a.equipmentId) && a.incomeBucket !== null && billedToScope(a.line.lineId),
+  );
 
   const visits = await loadVisits(db, ids, from, today);
   const byMachine = new Map<number, AttributedLine[]>();
@@ -238,11 +258,16 @@ export async function getCustomerProfit(db: Db, vantageCustomerId: number, perio
     period,
     from,
     to: today,
-    totals: totalsFor([...machineLines, ...unallocatedLines], visits),
+    totals: totalsFor([...machineLines, ...unallocatedLines, ...formerLines], visits),
     machines: rowsOut,
     unallocated: {
       income: round2(unallocatedLines.reduce((s, a) => s + a.income, 0)),
       cost: round2(unallocatedLines.reduce((s, a) => s + a.cost, 0)),
+    },
+    formerMachines: {
+      income: round2(formerLines.reduce((s, a) => s + a.income, 0)),
+      cost: round2(formerLines.reduce((s, a) => s + a.cost, 0)),
+      machines: new Set(formerLines.map((a) => a.equipmentId)).size,
     },
     coverage: await loadCoverage(db, from),
   };

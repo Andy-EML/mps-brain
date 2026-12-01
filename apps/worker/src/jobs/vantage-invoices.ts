@@ -25,7 +25,7 @@ export interface VantageInvoicesDeps {
   db: Db;
   vantage: Pick<VantageClient, 'listInvoiceLines' | 'listItems' | 'listItemTypes'>;
   now?: () => Date;
-  /** Time spent backfilling after the refresh; default 10 minutes. */
+  /** Time budget for the whole run, refresh plus backfill; default 10 minutes. */
   budgetMs?: number;
   /** Zone for the nightly window and "today"; default Europe/London. */
   timeZone?: string;
