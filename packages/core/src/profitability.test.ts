@@ -105,7 +105,7 @@ describe('consolidated charges', () => {
       [1, 33.33],
       [2, 66.67],
     ]);
-    expect(shares[0].income + shares[1].income).toBeCloseTo(100, 10);
+    expect(shares[0]!.income + shares[1]!.income).toBeCloseTo(100, 10);
     const t = totalsFor(out, []);
     expect(t.incomeTotal).toBe(100);
     expect(t.monoClicks).toBe(3);
@@ -116,9 +116,9 @@ describe('consolidated charges', () => {
     for (const lines of [[c], [c, entry(c, 1, 5, 5)]]) {
       const out = attributeLines(lines).filter((a) => a.line === c);
       expect(out).toHaveLength(1);
-      expect(out[0].equipmentId).toBeNull();
-      expect(out[0].note).toBe('unallocated');
-      expect(out[0].income).toBe(100);
+      expect(out[0]!.equipmentId).toBeNull();
+      expect(out[0]!.note).toBe('unallocated');
+      expect(out[0]!.income).toBe(100);
     }
   });
 
