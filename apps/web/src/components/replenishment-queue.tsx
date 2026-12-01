@@ -10,9 +10,11 @@ import {
   approveAction,
   deleteOrderAction,
   loadReviewDetail,
+  loadReviewRowExtras,
   markOrderedAction,
   rejectAction,
   returnToReviewAction,
+  type ReviewRowExtras,
 } from '@/app/(app)/orders/actions';
 import { CopyText } from '@/components/copy-text';
 import {
@@ -35,7 +37,9 @@ import {
   topUpChips,
   topUpWhy,
 } from '@/components/review-row';
+import { SelfManagedSwitch } from '@/components/self-managed-switch';
 import { shelfHref } from '@/components/shelf';
+import { CreateDeviceShelfDialog } from '@/components/shelf-forms';
 import { ConsumablePill } from '@/components/shelf-pills';
 import { ToneBadge } from '@/components/tone-badge';
 import { ProposalYieldNote } from '@/components/yield-note';
@@ -182,6 +186,8 @@ function orderContext(p: QueueProposal): { text: string; open: boolean } | null 
 function ReviewRow({ device, back }: { device: QueueDevice; back: string }) {
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<DetailState | null>(null);
+  // The Self-managed switch and Create toner shelf: loaded with the detail, left out if that fails.
+  const [extras, setExtras] = useState<ReviewRowExtras | null>(null);
   const panelId = `review-panel-${device.drmsId}`;
   const unlinked = device.vantageEquipmentId === null;
   const where = [device.customerName, device.location].filter(Boolean).join(' · ');
@@ -198,6 +204,7 @@ function ReviewRow({ device, back }: { device: QueueDevice; back: string }) {
       (data) => setDetail({ status: 'ready', data }),
       () => setDetail({ status: 'error' }),
     );
+    loadReviewRowExtras(device.drmsId).then(setExtras, () => setExtras(null));
   }
 
   function toggle() {
@@ -286,7 +293,12 @@ function ReviewRow({ device, back }: { device: QueueDevice; back: string }) {
               deviceName={device.displayName}
               shelf={site}
             />
-            <ReviewDetailPanel state={detail} proposals={device.proposals} onRetry={load} />
+            <ReviewDetailPanel
+              state={detail}
+              proposals={device.proposals}
+              onRetry={load}
+              machineNote={site ? `Machine detail below is for ${device.displayName}, where the spare was used.` : undefined}
+            />
             <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
               <Link href={deviceHref(device.drmsId, 'orders', back)} className="text-brand hover:underline">
                 Open device page
@@ -297,6 +309,29 @@ function ReviewRow({ device, back }: { device: QueueDevice; back: string }) {
                 </Link>
               ) : null}
             </p>
+            {extras?.customer || extras?.shelfOffer ? (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {extras.customer ? (
+                  <SelfManagedSwitch
+                    vantageCustomerId={extras.customer.vantageCustomerId}
+                    customerName={extras.customer.name}
+                    on={extras.customer.on}
+                    viaHeadOffice={extras.customer.viaHeadOffice}
+                    preview={extras.customer.preview}
+                  />
+                ) : null}
+                {extras.shelfOffer ? (
+                  <CreateDeviceShelfDialog
+                    drmsId={device.drmsId}
+                    siteName={extras.shelfOffer.siteName}
+                    familyName={extras.shelfOffer.familyName}
+                    from="orders"
+                    back={back}
+                    className=""
+                  />
+                ) : null}
+              </div>
+            ) : null}
           </>
         ) : null}
       </div>

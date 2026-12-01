@@ -46,10 +46,13 @@ export function ReviewDetailPanel({
   state,
   proposals,
   onRetry,
+  machineNote,
 }: {
   state: DetailState;
   proposals?: readonly QueueProposal[];
   onRetry: () => void;
+  /** A line above the detail, e.g. on a site stock row: the levels are the machine's, not the shelf's. */
+  machineNote?: string;
 }) {
   if (state.status === 'loading') {
     return (
@@ -72,7 +75,7 @@ export function ReviewDetailPanel({
   const proposed = proposals
     ? [...new Set(proposals.map((p) => p.colour))].filter((c): c is ReviewTonerColour => c !== 'waste')
     : TONER_COLOURS.filter((c) => d.pagesSince[c] !== undefined);
-  return (
+  const grid = (
     <div className="mt-4 grid gap-x-8 gap-y-5 md:grid-cols-2">
       <Section title="Toner levels">
         <div className="grid grid-cols-5 gap-3">
@@ -167,6 +170,13 @@ export function ReviewDetailPanel({
         )}
       </Section>
     </div>
+  );
+  if (!machineNote) return grid;
+  return (
+    <>
+      <p className="mt-4 text-[13px] text-muted-foreground">{machineNote}</p>
+      {grid}
+    </>
   );
 }
 

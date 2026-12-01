@@ -125,7 +125,7 @@ describe('site stock top-ups', () => {
       topUp({ id: 2, colour: 'black', createdAt: new Date('2026-10-19T10:00:00Z') }),
       topUp({ id: 3, colour: 'cyan', createdAt: new Date('2026-10-12T10:00:00Z') }),
     ];
-    expect(topUpWhy(lines, 'Reception C450i')).toBe('Last black spare went in 19 Oct 2026 (Reception C450i)');
+    expect(topUpWhy(lines, 'Reception C450i')).toBe('Refill shelf: black spare used 19 Oct 2026 (Reception C450i)');
     expect(topUpWhy([], 'Reception C450i')).toBeNull();
   });
 });

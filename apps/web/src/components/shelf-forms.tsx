@@ -288,6 +288,8 @@ export interface CreateDeviceShelfDialogProps extends Origin {
   drmsId: string;
   siteName: string;
   familyName: string;
+  /** The trigger button's classes; the device page's card spaces it below the text. */
+  className?: string;
 }
 
 /**
@@ -296,10 +298,10 @@ export interface CreateDeviceShelfDialogProps extends Origin {
  * what it holds. A refused create comes back on the device page, not in here: the likely reason is
  * a shelf made meanwhile, and then this dialog is no longer on the page to show it.
  */
-export function CreateDeviceShelfDialog({ drmsId, siteName, familyName, ...origin }: CreateDeviceShelfDialogProps) {
+export function CreateDeviceShelfDialog({ drmsId, siteName, familyName, className = 'mt-3', ...origin }: CreateDeviceShelfDialogProps) {
   return (
     <Dialog>
-      <DialogTrigger render={<Button variant="outline" size="sm" className="mt-3" />}>
+      <DialogTrigger render={<Button variant="outline" size="sm" className={className} />}>
         <Boxes aria-hidden />
         Create toner shelf
       </DialogTrigger>

@@ -110,7 +110,7 @@ export function topUpChips(proposals: readonly QueueProposal[]): TopUpChip[] {
     });
 }
 
-/** The site row's "why": the newest top-up line's trigger, `Last black spare went in … (device)`. */
+/** The site row's "why": the newest top-up line's trigger, `Refill shelf: black spare used … (device)`. */
 export function topUpWhy(proposals: readonly QueueProposal[], deviceName: string): string | null {
   let newest: QueueProposal | undefined;
   for (const p of proposals) if (!newest || p.createdAt.getTime() > newest.createdAt.getTime()) newest = p;

@@ -168,12 +168,12 @@ describe('site stock reads', () => {
     });
 
     it('says when the model is in no family', async () => {
-      expect(await getDeviceShelfOffer(db(), 'd5')).toEqual({ kind: 'no_family' });
+      expect(await getDeviceShelfOffer(db(), 'd5')).toMatchObject({ kind: 'no_family' });
     });
 
     it('treats a device with no model as in no family', async () => {
       await db().update(drmsEquipment).set({ modelName: null }).where(eq(drmsEquipment.drmsId, 'd5'));
-      expect(await getDeviceShelfOffer(db(), 'd5')).toEqual({ kind: 'no_family' });
+      expect(await getDeviceShelfOffer(db(), 'd5')).toMatchObject({ kind: 'no_family' });
     });
 
     it('offers nothing for a device that could not join a shelf: unlinked, missing, gone from DRMS, or an unknown id', async () => {

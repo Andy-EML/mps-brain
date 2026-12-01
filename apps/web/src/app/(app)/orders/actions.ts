@@ -6,8 +6,12 @@ import {
   ReplenishmentError,
   approveProposals,
   deleteOrder,
+  getDeviceShelfOffer,
   getReviewDeviceDetail,
+  getSelfManaged,
+  listShelfForDevice,
   markOrderOrdered,
+  previewSelfManaged,
   rejectProposals,
   returnOrderToReview,
   type ReviewDeviceDetail,
@@ -117,4 +121,44 @@ export async function loadReviewDetail(drmsId: string): Promise<ReviewDeviceDeta
   await requireUser();
   if (typeof drmsId !== 'string' || drmsId === '' || drmsId.length > 200) return null;
   return getReviewDeviceDetail(getDb(), drmsId);
+}
+
+/** The customer and shelf controls under an open Review row; see `loadReviewRowExtras`. */
+export interface ReviewRowExtras {
+  /** The device's Vantage customer (the site), for the Self-managed switch; null when it has none. */
+  customer: {
+    vantageCustomerId: number;
+    name: string;
+    /** This customer's own flag. */
+    on: boolean;
+    viaHeadOffice: { vantageId: number; name: string | null } | null;
+    preview: { pending: number; devices: number; sites: number };
+  } | null;
+  /** Set when the device is on no shelf and its model is in a cartridge family: Create toner shelf. */
+  shelfOffer: { siteName: string; familyName: string } | null;
+}
+
+/**
+ * Read-only: what an open Review row needs for its Self-managed switch and Create toner shelf
+ * button. The switch posts to `setSelfManagedAction` and the button to `createDeviceShelfAction`,
+ * the same actions the customer and device pages use.
+ */
+export async function loadReviewRowExtras(drmsId: string): Promise<ReviewRowExtras | null> {
+  await requireUser();
+  if (typeof drmsId !== 'string' || drmsId === '' || drmsId.length > 200) return null;
+  const db = getDb();
+  const [onShelf, offer] = await Promise.all([listShelfForDevice(db, drmsId), getDeviceShelfOffer(db, drmsId)]);
+  if (offer === null) return { customer: null, shelfOffer: null };
+  const id = offer.vantageCustomerId;
+  const [sm, preview] = await Promise.all([getSelfManaged(db, id), previewSelfManaged(db, id)]);
+  return {
+    customer: {
+      vantageCustomerId: id,
+      name: offer.siteName,
+      on: sm.source === 'site',
+      viaHeadOffice: sm.source === 'head_office' ? sm.headOffice : null,
+      preview,
+    },
+    shelfOffer: onShelf === null && offer.kind === 'create' ? { siteName: offer.siteName, familyName: offer.familyName } : null,
+  };
 }

@@ -30,7 +30,7 @@ export interface TriggerFields {
   level?: number | null;
   threshold?: number | null;
   alarmDescription?: string | null;
-  /** For a site stock top-up: the consumable whose last spare went in, and when (the proposal time). */
+  /** For a site stock top-up: the consumable whose spare was used, and when (the proposal time). */
   colour?: ReplenishColour;
   createdAt?: Date | string | null;
   /** For a `spare_used` proposal: the detected cartridge change that raised it. */
@@ -59,15 +59,16 @@ function spareUsedLabel(p: TriggerFields): string {
 /**
  * Why the proposal exists: `4% · below 10%`, `DRMS alarm: Toner Near Empty(C)`, a spare used
  * (`Spare used: black changed 12 Nov (3% → 92%)`), or for a site
- * stock top-up `Last black spare went in 19 Oct 2026 (Reception C450i)` — `deviceName` is the
+ * stock top-up `Refill shelf: black spare used 19 Oct 2026 (Reception C450i)` — `deviceName` is the
  * machine that raised it, left out when not given (the device page is that machine).
  */
 export function triggerLabel(p: TriggerFields, deviceName?: string): string {
   if (p.trigger === 'spare_used') return spareUsedLabel(p);
   if (p.trigger === 'site_stock') {
-    const what = p.colour ? `Last ${colourLabel(p.colour).toLowerCase()} spare` : 'Last spare';
+    // A shelf refill, not the machine's own order: the machine took a spare, so the shelf is one short.
+    const what = p.colour ? `${colourLabel(p.colour).toLowerCase()} spare` : 'spare';
     const where = deviceName ? ` (${deviceName})` : '';
-    return `${what} went in ${formatDate(p.createdAt)}${where}`;
+    return `Refill shelf: ${what} used ${formatDate(p.createdAt)}${where}`;
   }
   if (p.trigger === 'alarm') {
     const description = p.alarmDescription?.trim();

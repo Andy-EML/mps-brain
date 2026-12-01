@@ -15,6 +15,7 @@ import {
   getHiddenDevice,
   getOtherDealerControl,
   getPmSettings,
+  getSelfManaged,
   getYieldCheckForProposals,
   listAlerts,
   listDeviceAlarms,
@@ -22,6 +23,7 @@ import {
   listDeviceReplenishment,
   listShelfForDevice,
   listShelfSummariesByIds,
+  previewSelfManaged,
   type AlertRow,
   type DeviceOrders,
 } from '@mps/db/queries';
@@ -43,6 +45,7 @@ import { PartsPanel } from '@/components/parts-panel';
 import { PmCard } from '@/components/pm-card';
 import { replenishmentErrorMessage } from '@/components/replenishment';
 import { SelfManagedBadge } from '@/components/self-managed-badge';
+import { SelfManagedSwitch } from '@/components/self-managed-switch';
 import { ReplenishmentCard } from '@/components/replenishment-card';
 import { coveredColours, shelfHref } from '@/components/shelf';
 import { customerHref } from '@/components/customers';
@@ -231,7 +234,8 @@ export default async function DeviceDetailPage({ params, searchParams }: PagePro
   // Toner yield: the card below, and the "Last ordered … · N pages since" line on each live proposal.
   // Preventive maintenance hangs off the Vantage equipment too; an unlinked device has none.
   // Wear parts: DRMS parts alarms + parts fitted on Vantage visits (the 2026-11-26 parts-status plan).
-  const [tonerYield, yieldCheckMap, pm, pmSettings, dealerControl, parts, contact] = await Promise.all([
+  const customerId = detail.device.vantageCustomerId;
+  const [tonerYield, yieldCheckMap, pm, pmSettings, dealerControl, parts, contact, selfManagedInfo, selfManagedPreview] = await Promise.all([
     getDeviceYield(db, id),
     getYieldCheckForProposals(
       db,
@@ -252,6 +256,9 @@ export default async function DeviceDetailPage({ params, searchParams }: PagePro
       : detail.device.vantageCustomerId != null
         ? getCustomerContact(db, detail.device.vantageCustomerId)
         : Promise.resolve(null),
+    // The Self-managed switch in the header: the device's customer (site), as on the customer page.
+    customerId == null ? Promise.resolve(null) : getSelfManaged(db, customerId),
+    customerId == null ? Promise.resolve(null) : previewSelfManaged(db, customerId),
   ]);
   const yieldChecks: YieldChecks = Object.fromEntries(yieldCheckMap);
   const orderRefs: Record<number, string | null> = Object.fromEntries(orders.orders.map((o) => [o.vantageId, o.reference]));
@@ -379,8 +386,17 @@ export default async function DeviceDetailPage({ params, searchParams }: PagePro
         }
         subtitle={subtitle}
         actions={
-          dealerControl || !hidden ? (
+          dealerControl || !hidden || selfManagedInfo ? (
             <div className="flex flex-wrap items-center gap-2">
+              {customerId != null && selfManagedInfo && selfManagedPreview ? (
+                <SelfManagedSwitch
+                  vantageCustomerId={customerId}
+                  customerName={customer}
+                  on={selfManagedInfo.source === 'site'}
+                  viaHeadOffice={selfManagedInfo.source === 'head_office' ? selfManagedInfo.headOffice : null}
+                  preview={selfManagedPreview}
+                />
+              ) : null}
               {dealerControl ? (
                 <OtherDealerControl
                   // Remounts from the saved state after a save.

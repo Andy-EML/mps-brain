@@ -273,7 +273,7 @@ export async function listShelfForDevice(db: Db, drmsId: string): Promise<{ shel
 /** What the device page can offer a device on no shelf; see `getDeviceShelfOffer`. */
 export type DeviceShelfOffer =
   | { kind: 'create'; vantageCustomerId: number; siteName: string; familyId: number; familyName: string }
-  | { kind: 'no_family' };
+  | { kind: 'no_family'; vantageCustomerId: number; siteName: string };
 
 /**
  * For a device on no shelf (check `listShelfForDevice` first): the site and family a shelf for it
@@ -296,11 +296,12 @@ export async function getDeviceShelfOffer(db: Db, drmsId: string): Promise<Devic
     .where(eq(linked.drmsId, drmsId))
     .limit(1);
   if (!row || row.customerId === null) return null;
-  if (row.familyId === null || row.familyName === null) return { kind: 'no_family' };
+  const siteName = row.siteName ?? `Customer ${row.customerId}`;
+  if (row.familyId === null || row.familyName === null) return { kind: 'no_family', vantageCustomerId: row.customerId, siteName };
   return {
     kind: 'create',
     vantageCustomerId: row.customerId,
-    siteName: row.siteName ?? `Customer ${row.customerId}`,
+    siteName,
     familyId: row.familyId,
     familyName: row.familyName,
   };

@@ -42,14 +42,14 @@ describe('triggerLabel', () => {
     expect(triggerLabel({ trigger: 'threshold', level: 4, threshold: null })).toBe('4%');
   });
 
-  it('says when and where the last spare went in for a site stock top-up, on the London date', () => {
+  it('says when and where the spare was used for a site stock top-up, on the London date', () => {
     // 23:30 UTC on 19 Oct is 00:30 on 20 Oct in London (BST).
     const createdAt = new Date('2026-10-19T23:30:00Z');
     expect(triggerLabel({ trigger: 'site_stock', colour: 'black', createdAt }, 'Reception C450i')).toBe(
-      'Last black spare went in 20 Oct 2026 (Reception C450i)',
+      'Refill shelf: black spare used 20 Oct 2026 (Reception C450i)',
     );
     expect(triggerLabel({ trigger: 'site_stock', colour: 'waste', createdAt }, 'Reception C450i')).toBe(
-      'Last waste toner box spare went in 20 Oct 2026 (Reception C450i)',
+      'Refill shelf: waste toner box spare used 20 Oct 2026 (Reception C450i)',
     );
   });
 
@@ -88,7 +88,7 @@ describe('triggerLabel', () => {
 
   it('drops the device for a top-up when no name is given', () => {
     expect(triggerLabel({ trigger: 'site_stock', colour: 'cyan', createdAt: new Date('2026-10-01T09:00:00Z') })).toBe(
-      'Last cyan spare went in 1 Oct 2026',
+      'Refill shelf: cyan spare used 1 Oct 2026',
     );
   });
 });
@@ -256,7 +256,7 @@ describe('compactProposalText', () => {
     expect(compactProposalText({ trigger: 'site_stock', colour: 'black', createdAt, currentLevel: 50 })).toEqual({
       level: null,
       tag: null,
-      detail: 'Last black spare went in 19 Oct 2026',
+      detail: 'Refill shelf: black spare used 19 Oct 2026',
     });
   });
 });
