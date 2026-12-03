@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, exists, inArray, isNull, sql } from 'drizzle-orm';
-import { PART_LIFE_KEYS, postcodeOutward, type PartLives } from '@mps/core';
+import { PART_LIFE_KEYS, pmDue, postcodeOutward, type PartLives } from '@mps/core';
 import type { Db } from '../client';
 import { getAppState, setAppState } from '../app-state';
 import {
@@ -581,7 +581,8 @@ const PM_SORT: Record<PmSortKey, (r: PmRow) => SortValue> = {
   pages: (r) => r.result.pagesSince,
   pct: (r) => r.result.pctUsed,
   lastVisit: (r) => r.result.lastQualifying?.at ?? null,
-  due: (r) => r.result.estDueDate,
+  // The due date shown (pages or time cap, whichever first), not the raw by-pages estimate.
+  due: (r) => pmDue(r.result).date,
   town: (r) => r.town,
 };
 

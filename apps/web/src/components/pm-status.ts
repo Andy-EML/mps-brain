@@ -1,4 +1,5 @@
 import type { DismissReason, PmAction, PmResult, PmStatus, PmVisit, Visit, VisitVerdict } from '@mps/db/queries';
+import { pmDue } from '@mps/core';
 import { formatDate, formatNumber, formatPercent } from '../lib/format';
 import type { Tone } from './toner';
 
@@ -63,6 +64,22 @@ export function reasonText(
     default:
       return null;
   }
+}
+
+/**
+ * The Est. due cell: `pmDue` (the page estimate or the time cap, whichever first; never a future
+ * date on an overdue row), and the line under it — `Time cap` when the date is the time cap, else
+ * the time cap's own date when there is one.
+ */
+export function dueText(
+  res: Pick<PmResult, 'status' | 'estDueDate' | 'timeCapDate'>,
+  now: Date = new Date(),
+): { text: string; note: string | null } {
+  const due = pmDue(res, now);
+  const capNote = res.timeCapDate ? `Time cap ${formatDate(res.timeCapDate)}` : null;
+  if (due.basis === 'now') return { text: 'Now', note: capNote };
+  if (due.basis === 'time_cap') return { text: formatDate(due.date), note: 'Time cap' };
+  return { text: formatDate(due.date), note: capNote };
 }
 
 export type OverdueKind = 'pages' | 'time';

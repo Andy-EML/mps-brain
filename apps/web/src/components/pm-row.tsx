@@ -21,6 +21,7 @@ import { PmOtherDealerDialog } from '@/components/pm-other-dealer-dialog';
 import {
   actionByText,
   actionText,
+  dueText,
   lastVisitText,
   pagesText,
   pctText,
@@ -96,6 +97,7 @@ export function PmRow({
   const panelId = `pm-panel-${r.vantageEquipmentId}`;
   const res = r.result;
   const visit = lastVisitText(res.lastQualifying);
+  const due = dueText(res);
   const customer = r.customerName ?? 'Unknown customer';
 
   function toggle() {
@@ -118,7 +120,7 @@ export function PmRow({
         className={cn('cursor-pointer border-b border-line/70 transition-colors hover:bg-muted/40', open && 'border-b-0 bg-muted/30')}
       >
         {/* No town line: the town group header above says it. */}
-        <td className={cn(CELL, 'min-w-[200px] pl-4')}>
+        <td className={cn(CELL, 'min-w-[150px] pl-4')}>
           <button
             type="button"
             aria-expanded={open}
@@ -144,7 +146,8 @@ export function PmRow({
           )}
           {r.drmsEquipmentId ? null : <span className="block font-sans text-[11px] text-muted-foreground">Not linked</span>}
         </td>
-        <td className={cn(CELL, 'whitespace-nowrap')} title={r.model ?? undefined}>
+        {/* May wrap at its space ("bizhub / C3350i"): every column kept on one line hid Est. due behind a sideways scroll at 1440px. */}
+        <td className={cn(CELL, 'min-w-[72px]')} title={r.model ?? undefined}>
           {shortModel(r.model)}
         </td>
         <td className={CELL}>
@@ -171,15 +174,13 @@ export function PmRow({
           </span>
           <span className="block text-[12px] text-muted-foreground">{pctText(res.pctUsed)}</span>
         </td>
-        <td className={cn(CELL, 'whitespace-nowrap')}>
-          {visit.date}
+        <td className={CELL}>
+          <span className="whitespace-nowrap">{visit.date}</span>
           {visit.detail ? <span className="block text-[12px] text-muted-foreground">{visit.detail}</span> : null}
         </td>
-        <td className={cn(CELL, 'whitespace-nowrap tabular-nums')}>
-          {formatDate(res.estDueDate)}
-          {res.timeCapDate ? (
-            <span className="block text-[12px] text-muted-foreground">Time cap {formatDate(res.timeCapDate)}</span>
-          ) : null}
+        <td className={cn(CELL, 'tabular-nums')}>
+          <span className="whitespace-nowrap">{due.text}</span>
+          {due.note ? <span className="block text-[12px] text-muted-foreground">{due.note}</span> : null}
         </td>
         <td className={cn(CELL, 'w-px pr-2 pl-1 whitespace-nowrap')}>
           {otherDealerTab ? <MarkOurs row={r} back={back} /> : <PlanCell row={r} back={back} canAddToPlan={canAddToPlan} dealerSuggestions={dealerSuggestions} />}

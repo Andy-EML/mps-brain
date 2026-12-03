@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SNOOZE_DAYS, SNOOZE_DAYS, type PmAction, type PmResult, type Visit } from '@mps/db/queries';
-import { DEFAULT_SNOOZE_OPTION, SNOOZE_OPTIONS, actionText, clockSourceText, dismissReasonLabel, frequentText, lastVisitText, overdueKind, pagesText, pctText, reasonText, statusLabel, statusTone, verdictText, visitActionText, visitCategories, visitLengthText, visitMeterText } from './pm-status';
+import { DEFAULT_SNOOZE_OPTION, SNOOZE_OPTIONS, actionText, dueText, clockSourceText, dismissReasonLabel, frequentText, lastVisitText, overdueKind, pagesText, pctText, reasonText, statusLabel, statusTone, verdictText, visitActionText, visitCategories, visitLengthText, visitMeterText } from './pm-status';
 
 const visit = (over: Partial<Visit> = {}): Visit => ({
   day: '2026-10-02',
@@ -289,5 +289,23 @@ describe('SNOOZE_OPTIONS', () => {
   it('matches the snooze lengths @mps/db accepts', () => {
     expect([...SNOOZE_OPTIONS]).toEqual([...SNOOZE_DAYS]);
     expect(DEFAULT_SNOOZE_OPTION).toBe(DEFAULT_SNOOZE_DAYS);
+  });
+});
+
+describe('dueText', () => {
+  const NOW = new Date('2026-12-03T12:00:00Z');
+  const at = (iso: string) => new Date(`${iso}T12:00:00Z`);
+  it('shows the page estimate, with the time cap under it', () => {
+    expect(dueText({ status: 'ok', estDueDate: at('2027-02-01'), timeCapDate: at('2027-06-01') }, NOW)).toEqual({ text: '1 Feb 2027', note: 'Time cap 1 Jun 2027' });
+  });
+  it('shows the time cap when it comes before an absurd page estimate', () => {
+    expect(dueText({ status: 'due_soon', estDueDate: at('2672-01-01'), timeCapDate: at('2027-01-10') }, NOW)).toEqual({ text: '10 Jan 2027', note: 'Time cap' });
+  });
+  it('never shows a future date on an overdue row', () => {
+    expect(dueText({ status: 'overdue', estDueDate: at('2128-01-01'), timeCapDate: at('2025-09-10') }, NOW)).toEqual({ text: '10 Sept 2025', note: 'Time cap' });
+    expect(dueText({ status: 'overdue', estDueDate: at('2092-01-01'), timeCapDate: null }, NOW)).toEqual({ text: 'Now', note: null });
+  });
+  it('is a dash with neither date', () => {
+    expect(dueText({ status: 'unknown', estDueDate: null, timeCapDate: null }, NOW)).toEqual({ text: '—', note: null });
   });
 });

@@ -2,6 +2,7 @@ import type { PmRow } from '@mps/db/queries';
 import { cn } from 'cn';
 import {
   clockSourceText,
+  dueText,
   frequentText,
   lastVisitText,
   pagesText,
@@ -61,6 +62,7 @@ function Fact({ label, children, muted }: { label: string; children: React.React
 
 function Summary({ row, timeCapMonths }: { row: PmRow; timeCapMonths: number }) {
   const res = row.result;
+  const due = dueText(res);
   const visit = lastVisitText(res.lastQualifying);
   const reason = reasonText(res.reason, timeCapMonths, res.clockSource);
   const frequent = frequentText(res);
@@ -102,11 +104,9 @@ function Summary({ row, timeCapMonths }: { row: PmRow; timeCapMonths: number }) 
         <Fact label="Interval used" muted={res.pctUsed === null}>
           {pctText(res.pctUsed)}
         </Fact>
-        <Fact label="Est. due" muted={res.estDueDate === null}>
-          {formatDate(res.estDueDate)}
-          {res.timeCapDate ? (
-            <span className="block text-[12px] text-muted-foreground">Time cap {formatDate(res.timeCapDate)}</span>
-          ) : null}
+        <Fact label="Est. due" muted={due.text === '—'}>
+          {due.text}
+          {due.note ? <span className="block text-[12px] text-muted-foreground">{due.note}</span> : null}
         </Fact>
       </dl>
     </div>

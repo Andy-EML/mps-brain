@@ -1,3 +1,4 @@
+import { pmDue } from '@mps/core';
 import { getPmSettings, listPmDue, overdueMonths, type BoardColumnStored } from '@mps/db/queries';
 import { dismissReasonLabel, reasonText, statusLabel, visitReferences } from '@/components/pm-status';
 import { requireUser } from '@/lib/auth';
@@ -89,7 +90,8 @@ export async function GET(request: Request) {
         res.pagesSince === null ? null : Math.round(res.pagesSince),
         res.pagesSince === null ? '' : res.pagesSinceIsLowerBound ? 'yes' : 'no',
         res.pctUsed === null ? null : Math.round(res.pctUsed * 100),
-        isoDay(res.estDueDate),
+        // As on screen: pages or time cap, whichever first; an overdue machine is never due in the future.
+        isoDay(pmDue(res).date),
         isoDay(res.timeCapDate),
         statusLabel(res.status),
         reasonText(res.reason, settings.timeCapMonths, res.clockSource),
