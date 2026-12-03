@@ -14,6 +14,7 @@ import { SelfManagedBadge } from '@/components/self-managed-badge';
 import { StatusDot, TONE_TEXT } from '@/components/status-dot';
 import { deviceStatusLabel } from '@/components/toner';
 import { TonerBars } from '@/components/toner-bar';
+import { formatNumber } from '@/lib/format';
 
 export interface DeviceTableRowProps {
   row: DeviceRow;
@@ -125,7 +126,12 @@ export function DeviceTableRow({ row, now, href, selectable, columns }: DeviceTa
         <td className="px-5 py-4">
           <TonerBars row={row} />
         </td>
-        <td className="px-5 py-4 text-right text-[15px] text-muted-foreground tabular">—</td>
+        <td
+          className={cn('px-5 py-4 text-right text-[15px] tabular', row.pagesPerMonth == null && 'text-muted-foreground')}
+          title={row.pagesPerMonth == null ? 'Not enough recent meter history' : 'Average over the last ~90 days of meter readings'}
+        >
+          {row.pagesPerMonth == null ? '—' : formatNumber(row.pagesPerMonth)}
+        </td>
         <td data-no-row-nav className="cursor-default py-3 pr-4 pl-0 text-right">
           <button
             type="button"

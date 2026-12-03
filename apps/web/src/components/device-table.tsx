@@ -22,7 +22,7 @@ export interface DeviceTableProps {
   back?: string;
   /**
    * Makes Device, Model and Toner sortable headers linking to this list's URL. Pages / mo stays
-   * plain: it is a placeholder until meter history lands, so there is nothing to sort by.
+   * plain: it is worked out per page of rows from meter history, not in SQL, so it cannot sort.
    */
   sorting?: SortContext;
 }
@@ -72,7 +72,7 @@ export function DeviceTable({
             <th
               scope="col"
               className={cn(HEAD, 'w-[14%] text-right')}
-              title="Needs meter history — filled in once the meter sync lands"
+              title="Average pages a month over the last ~90 days of meter readings (Vantage and DRMS)"
             >
               Pages / mo
             </th>

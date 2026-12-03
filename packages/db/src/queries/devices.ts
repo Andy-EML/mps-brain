@@ -4,6 +4,8 @@ import type { PgSelect } from 'drizzle-orm/pg-core';
 import type { Db } from '../client';
 import { deviceLinks, drmsEquipment, vantageEquipment } from '../schema';
 import type { SelfManagedSource } from './customer-flags';
+import { loadCombinedMeters } from './meter-history';
+import { meterRatePerDay } from './pm-due';
 import { effectiveSettingsSubquery } from './settings';
 import { shelfDevicesSubquery } from './site-stock';
 import {
@@ -70,6 +72,34 @@ export interface DeviceRow {
   /** For each colour whose level is 100 because of a Delivery: when the new cartridge arrived ("new cartridge <date>"). */
   tonerNew?: { black?: Date; cyan?: Date; magenta?: Date; yellow?: Date };
   meters: { black: number | null; colour: number | null; scan: number | null };
+  /**
+   * Average pages a month (black + colour) over the last ~90 days of the machine's meter history
+   * (Vantage readings merged with DRMS snapshots), by `meterRatePerDay`. Null when the device is not
+   * linked to Vantage equipment, the history is too short, or its latest reading is too old to say
+   * anything about now. Filled by `withPagesPerMonth`; absent on rows that skipped it.
+   */
+  pagesPerMonth?: number | null;
+}
+
+/** An average month, in days. */
+const DAYS_PER_MONTH = 365.25 / 12;
+/** A meter whose latest reading is older than this says nothing about pages a month now. */
+const PAGES_RATE_MAX_AGE_DAYS = 120;
+
+/**
+ * The rows with `pagesPerMonth` filled from the meter history of their linked Vantage equipment
+ * (one batched load for the whole page of rows).
+ */
+export async function withPagesPerMonth(db: Db, rows: DeviceRow[], now: Date = new Date()): Promise<DeviceRow[]> {
+  const ids = rows.map((r) => r.vantageEquipmentId).filter((id): id is number => id !== null);
+  const series = ids.length > 0 ? await loadCombinedMeters(db, ids, now) : new Map();
+  const tooOld = now.getTime() - PAGES_RATE_MAX_AGE_DAYS * 86_400_000;
+  return rows.map((r) => {
+    const meter = r.vantageEquipmentId === null ? undefined : series.get(r.vantageEquipmentId);
+    const latest = meter?.[meter.length - 1];
+    const perDay = meter && latest && latest.at.getTime() >= tooOld ? meterRatePerDay(meter) : null;
+    return { ...r, pagesPerMonth: perDay === null ? null : Math.round(perDay * DAYS_PER_MONTH) };
+  });
 }
 
 export interface DeviceListOptions {
@@ -98,8 +128,8 @@ export interface DeviceListOptions {
 }
 
 /**
- * The devices list's sortable columns. `pages` (Pages / mo) is not here: the column is a
- * placeholder until meter history lands, so there is nothing to order by.
+ * The devices list's sortable columns. `pages` (Pages / mo) is not here: it is worked out per page
+ * of rows from meter history (`withPagesPerMonth`), not in SQL, so there is nothing to order by.
  */
 export const DEVICE_SORT_KEYS = ['device', 'customer', 'model', 'serial', 'toner'] as const;
 export type DeviceSortKey = (typeof DEVICE_SORT_KEYS)[number];
@@ -359,7 +389,8 @@ export async function listDevices(db: Db, o: DeviceListOptions = {}): Promise<{ 
   const countQuery = joinDeviceList(db.select({ n: count() }).from(drmsEquipment).$dynamic(), conds).where(where);
 
   const [rows, [totalRow]] = await Promise.all([rowsQuery, countQuery]);
-  return { rows: rows.map((r) => toDeviceRow(r as unknown as RawDeviceRow, cutoff)), total: totalRow?.n ?? 0 };
+  const shown = rows.map((r) => toDeviceRow(r as unknown as RawDeviceRow, cutoff));
+  return { rows: await withPagesPerMonth(db, shown), total: totalRow?.n ?? 0 };
 }
 
 export interface DeviceFilterOptions {

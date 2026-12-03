@@ -119,6 +119,30 @@ const dayFmt = new Intl.DateTimeFormat('en-CA', {
 });
 export const londonDay = (d: Date): string => dayFmt.format(d);
 
+/**
+ * Pages a day over the last 90 days of a meter series (oldest first), measured back from its latest
+ * reading: from the last reading at least 90 (and at most 120) days before it, or else from the
+ * oldest reading in the last 120 days when that spans at least 14 days. Null when there is no such
+ * span or the meter went backwards. Shared by the PM estimate and the devices list's Pages / mo.
+ */
+export function meterRatePerDay(meter: YieldMeterPoint[]): number | null {
+  const latest = meter[meter.length - 1] ?? null;
+  if (!latest) return null;
+  const latestMs = latest.at.getTime();
+  const cutoff = latestMs - RATE_WINDOW_DAYS * DAY_MS;
+  const oldest = latestMs - MAX_RATE_REF_DAYS * DAY_MS;
+  let ref: YieldMeterPoint | null = null;
+  for (const p of meter) if (p.at.getTime() <= cutoff && p.at.getTime() >= oldest) ref = p;
+  if (!ref) {
+    const first = meter.find((p) => p.at.getTime() >= oldest) ?? null;
+    if (first && latestMs - first.at.getTime() >= MIN_RATE_SPAN_DAYS * DAY_MS) ref = first;
+  }
+  if (!ref || ref === latest) return null;
+  const days = (latestMs - ref.at.getTime()) / DAY_MS;
+  const rate = (latest.value - ref.value) / days;
+  return days > 0 && rate >= 0 ? rate : null;
+}
+
 /** hours*60 if hours > 0; else end - start when both set and under 24h; else null. */
 export function unitMinutes(u: VisitUnit): number | null {
   if (u.hours !== null && u.hours > 0) return u.hours * 60;
@@ -299,24 +323,7 @@ export function computePm(args: {
   }
   const pctUsed = pagesSince === null || intervalPages <= 0 ? null : pagesSince / intervalPages;
 
-  // Rate over the last 90 days (or the whole history when it spans at least 14 days).
-  let pagesPerDay: number | null = null;
-  if (latest) {
-    const latestMs = latest.at.getTime();
-    const cutoff = latestMs - RATE_WINDOW_DAYS * DAY_MS;
-    const oldest = latestMs - MAX_RATE_REF_DAYS * DAY_MS;
-    let ref: YieldMeterPoint | null = null;
-    for (const p of meter) if (p.at.getTime() <= cutoff && p.at.getTime() >= oldest) ref = p;
-    if (!ref) {
-      const first = meter.find((p) => p.at.getTime() >= oldest) ?? null;
-      if (first && latestMs - first.at.getTime() >= MIN_RATE_SPAN_DAYS * DAY_MS) ref = first;
-    }
-    if (ref && ref !== latest) {
-      const days = (latestMs - ref.at.getTime()) / DAY_MS;
-      const rate = (latest.value - ref.value) / days;
-      if (days > 0 && rate >= 0) pagesPerDay = rate;
-    }
-  }
+  const pagesPerDay = meterRatePerDay(meter);
   let estDueDate: Date | null = null;
   if (latest && pagesSince !== null && pagesPerDay !== null && pagesPerDay > 0) {
     const remaining = Math.max(0, intervalPages - pagesSince);

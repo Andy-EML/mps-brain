@@ -21,6 +21,7 @@ import {
   deviceRowNames,
   joinDeviceList,
   toDeviceRow,
+  withPagesPerMonth,
   type DeviceRow,
   type RawDeviceRow,
 } from './devices';
@@ -351,7 +352,10 @@ export async function listCustomerDevices(
       .orderBy(...deviceListOrder());
     return rows.map((r) => toDeviceRow(r as unknown as RawDeviceRow, cutoff));
   };
-  const [visible, hidden] = await Promise.all([fetch(false), fetch(true)]);
+  const [visible, hidden] = await Promise.all([
+    fetch(false).then((r) => withPagesPerMonth(db, r)),
+    fetch(true).then((r) => withPagesPerMonth(db, r)),
+  ]);
   return { visible, hidden };
 }
 
