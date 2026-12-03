@@ -1,4 +1,4 @@
-import { replenishmentOrders, users, customerFlags, cartridgeChanges, cartridgeFamilies, cartridgeFamilyModels, siteStockShelves, deviceAlarms, deviceLinks, drmsEquipment, replenishmentProposals, replenishmentSettings, vantageEquipment, vantageSalesOrderLines, vantageSalesOrders } from '@mps/db';
+import { replenishmentOrders, users, customerFlags, cartridgeChanges, cartridgeFamilies, cartridgeFamilyModels, siteStockShelves, deviceAlarms, deviceLinks, drmsEquipment, replenishmentProposals, replenishmentSettings, vantageEquipment, vantageSalesOrderLines, vantageSalesOrders, vantageWorkVisits } from '@mps/db';
 import { createTestDb, type TestDb } from '@mps/db/testing';
 import { approveProposals, computeHolds, hideDevices, unhideDevices, updateDeviceSettings } from '@mps/db/queries';
 import { and, eq } from 'drizzle-orm';
@@ -11,7 +11,7 @@ vi.mock('@mps/db/queries', async (importOriginal) => {
   return { ...actual, computeHolds: vi.fn(actual.computeHolds) };
 });
 
-import { orderedInVantage, runReplenishEvaluate } from './replenish-evaluate';
+import { orderedInVantage, runReplenishEvaluate, suppliedOnCall } from './replenish-evaluate';
 import { evaluateSiteStock } from './site-stock-evaluate';
 
 const NOW = new Date('2026-09-21T14:00:00Z');
@@ -35,6 +35,24 @@ describe('orderedInVantage', () => {
     expect(orderedInVantage(state({ date: '2026-09-22T00:00:00Z', source: 'mps' }), created)).toBeNull();
     expect(orderedInVantage(state(null, '2026-09-20T23:00:00Z'), created)).toBeNull();
     expect(orderedInVantage(state(null, '2026-09-21T08:00:00Z'), created)).toBe('SO2');
+  });
+});
+
+describe('suppliedOnCall', () => {
+  const state = (visitDay: string | null) => ({
+    open: null,
+    lastCompletedAt: visitDay ? new Date(visitDay) : null,
+    lastCompletedReference: visitDay ? 'Call 2611-0046' : null,
+    last: null,
+    ...(visitDay && { lastServiceCall: { reference: 'Call 2611-0046', orderDate: new Date(visitDay), source: 'service_call' as const } }),
+  });
+  // 23:30 UTC on 20 Sep is 00:30 on 21 Sep in London (BST): the proposal's day is the 21st.
+  const created = new Date('2026-09-20T23:30:00Z');
+
+  it("compares the visit day with the proposal's London day, same day included", () => {
+    expect(suppliedOnCall(state('2026-09-21T00:00:00Z'), created)).toBe('Call 2611-0046');
+    expect(suppliedOnCall(state('2026-09-20T00:00:00Z'), created)).toBeNull();
+    expect(suppliedOnCall(state(null), created)).toBeNull();
   });
 });
 
@@ -452,6 +470,38 @@ describe('runReplenishEvaluate', () => {
       const r = await runReplenishEvaluate({ db: t.db, now: () => LATER });
       expect(r.stats).toMatchObject({ superseded: 1, proposed: 0 });
       expect(await cyan()).toEqual([['superseded', 'ordered in Vantage (SO8)']]);
+    });
+
+    async function serviceCall(start: string, description: string, reference = '2609-0012') {
+      await t.db.insert(vantageWorkVisits).values({
+        workUnitId: 501, workId: 401, workReference: reference, vantageEquipmentId: 1, categoryName: 'Callout', workStart: new Date(start),
+        raw: { WorkItems: [{ Id: 9001, Item: { PartNumber: 'X', Description: description }, Status: 'Used', Quantity: 1 }] },
+      });
+    }
+
+    it('supersedes a pending proposal when an engineer booked that toner on a call the same day', async () => {
+      await pendingCyan();
+      await serviceCall('2026-09-21T10:00:00Z', 'Konica Minolta C300i Cyan Toner');
+      const r = await runReplenishEvaluate({ db: t.db, now: () => LATER });
+      expect(r.stats).toMatchObject({ superseded: 1, proposed: 0 });
+      expect(await cyan()).toEqual([['superseded', 'supplied on service call (Call 2609-0012)']]);
+    });
+
+    it('a call before the proposal day leaves it pending, and a call suppresses a new proposal like a completed order', async () => {
+      await pendingCyan();
+      await serviceCall('2026-09-20T10:00:00Z', 'Konica Minolta C300i Cyan Toner');
+      expect((await runReplenishEvaluate({ db: t.db, now: () => LATER })).stats).toMatchObject({ superseded: 0 });
+      expect(await cyan()).toEqual([['pending', null]]);
+      // Rejected now, nothing is proposed again while the call is within the completed-order window.
+      await t.db.update(replenishmentProposals).set({ status: 'rejected', decidedAt: new Date('2026-08-01T00:00:00Z') });
+      expect((await runReplenishEvaluate({ db: t.db, now: () => LATER })).stats).toMatchObject({ proposed: 0 });
+    });
+
+    it('ignores a drum or imaging unit booked on a call', async () => {
+      await pendingCyan();
+      await serviceCall('2026-09-21T10:00:00Z', 'IUP35C - Cyan IU C3350i');
+      expect((await runReplenishEvaluate({ db: t.db, now: () => LATER })).stats).toMatchObject({ superseded: 0 });
+      expect(await cyan()).toEqual([['pending', null]]);
     });
 
     it('leaves the proposal pending for an older open order, or one completed before it was created', async () => {

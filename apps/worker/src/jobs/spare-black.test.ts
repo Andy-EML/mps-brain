@@ -9,6 +9,7 @@ import {
   vantageEquipment,
   vantageSalesOrderLines,
   vantageSalesOrders,
+  vantageWorkVisits,
 } from '@mps/db';
 import { createTestDb, type TestDb } from '@mps/db/testing';
 import { eq } from 'drizzle-orm';
@@ -215,6 +216,55 @@ describe('evaluateSpareBlack', () => {
     expect(stats).toEqual({ changes: 1, proposed: 0, covered: 1, ineligible: 0 });
     expect((await changes())[0]).toMatchObject({ outcome: 'covered', reason: 'vantage_order' });
     expect(await proposals()).toHaveLength(0);
+  });
+
+  describe('black toner booked on a service call', () => {
+    const call = (unit: number, start: string, description = 'Konica Minolta 4700i Toner') =>
+      t.db.insert(vantageWorkVisits).values({
+        workUnitId: unit, workId: unit, workReference: `2611-${unit}`, vantageEquipmentId: 1, workStart: new Date(start),
+        raw: { WorkItems: [{ Id: unit * 10, Item: { Description: description }, Status: 'Used', Quantity: 1 }] },
+      });
+
+    it('covers a change like a sales-order line, and only once', async () => {
+      await call(7, '2026-11-04T10:00:00Z'); // mono device: a colourless toner part is black
+      await level('2026-11-05 02:00:00', 10);
+      await level('2026-11-06 02:00:00', 90);
+      await level('2026-11-10 02:00:00', 8);
+      await level('2026-11-11 02:00:00', 92);
+      expect(await evaluateSpareBlack(t.db, NOW)).toEqual({ changes: 2, proposed: 1, covered: 1, ineligible: 0 });
+      const cs = await changes();
+      expect(cs[0]).toMatchObject({ outcome: 'covered', reason: 'service_call', coveredWorkItemId: 70, coveredLineId: null, proposalId: null });
+      expect(cs[1]).toMatchObject({ outcome: 'proposed', coveredWorkItemId: null });
+    });
+
+    it('a call before the cartridge start, or a drum, does not cover', async () => {
+      await call(7, '2026-09-20T10:00:00Z');
+      await call(8, '2026-11-05T10:00:00Z', 'DD Black Drum MF254/304/364/454/554/654');
+      await level('2026-11-05 02:00:00', 10);
+      await level('2026-11-06 02:00:00', 90);
+      expect(await evaluateSpareBlack(t.db, NOW)).toMatchObject({ proposed: 1, covered: 0 });
+    });
+
+    it('a call part that closed a consumed proposal does not cover a later change', async () => {
+      await level('2026-11-05 02:00:00', 10);
+      await level('2026-11-06 02:00:00', 90);
+      await evaluateSpareBlack(t.db, NOW);
+      await call(7, '2026-11-07T10:00:00Z');
+      await t.db.update(replenishmentProposals).set({ status: 'ordered', vantageWorkItemId: 70, vantageWorkReference: '2611-7' });
+      await level('2026-11-10 02:00:00', 8);
+      await level('2026-11-11 02:00:00', 92);
+      expect(await evaluateSpareBlack(t.db, NOW)).toMatchObject({ proposed: 1, covered: 0 });
+    });
+
+    it('a sales-order line on the same day is used before the call', async () => {
+      await call(7, '2026-11-04T10:00:00Z');
+      await t.db.insert(vantageSalesOrders).values({ vantageId: 500, orderDate: new Date('2026-11-04T00:00:00Z'), vantageEquipmentId: 1, raw: {} });
+      await t.db.insert(vantageSalesOrderLines).values({ vantageId: 501, salesOrderId: 500, colour: 'black', raw: {} });
+      await level('2026-11-05 02:00:00', 10);
+      await level('2026-11-06 02:00:00', 90);
+      await evaluateSpareBlack(t.db, NOW);
+      expect((await changes())[0]).toMatchObject({ reason: 'vantage_order', coveredLineId: 501, coveredWorkItemId: null });
+    });
   });
 
   it('a black Vantage line ordered before the cartridge start does not cover', async () => {

@@ -13,8 +13,8 @@ import {
   vantageSalesOrders,
   type Db,
 } from '@mps/db';
-import { effectiveSettingsSubquery, londonDayAsUtc } from '@mps/db/queries';
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, notInArray, sql } from 'drizzle-orm';
+import { effectiveSettingsSubquery, loadServiceCallTonerLines, londonDayAsUtc } from '@mps/db/queries';
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm';
 
 const BLACK_LEVEL = 'BlackTonerLevel';
 /** With no earlier high reading to date the first cartridge, it is taken to have gone in this long before counting started. */
@@ -126,6 +126,7 @@ export async function evaluateSpareBlack(
         let reason: string | null = ineligible;
         let proposalId: number | null = null;
         let coveredLineId: number | null = null;
+        let coveredWorkItemId: number | null = null;
 
         if (ineligible === null) {
           const lowAt = c.source === 'level' ? (readings.find((r) => r.snapshotId === c.lowSnapshotId)?.at ?? c.at) : c.at;
@@ -134,11 +135,12 @@ export async function evaluateSpareBlack(
           // One proposal or one Vantage line replaces at most one cartridge: those already tied to an
           // earlier change (as its proposal or its covering line) are consumed.
           const consumed = await tx
-            .select({ proposalId: cartridgeChanges.proposalId, lineId: cartridgeChanges.coveredLineId })
+            .select({ proposalId: cartridgeChanges.proposalId, lineId: cartridgeChanges.coveredLineId, workItemId: cartridgeChanges.coveredWorkItemId })
             .from(cartridgeChanges)
             .where(eq(cartridgeChanges.drmsEquipmentId, d.drmsId));
           const usedProposals = consumed.map((r) => r.proposalId).filter((x): x is number => x !== null);
           const usedLines = consumed.map((r) => r.lineId).filter((x): x is number => x !== null);
+          const usedWorkItems = consumed.map((r) => r.workItemId).filter((x): x is number => x !== null);
           const [existing] = await tx
             .select({ id: replenishmentProposals.id })
             .from(replenishmentProposals)
@@ -158,11 +160,16 @@ export async function evaluateSpareBlack(
             reason = 'proposal';
             proposalId = existing.id;
           } else {
-            const line = await blackLineSince(tx as unknown as Db, d.drmsId, d.vantageEquipmentId!, guardStart, usedLines);
+            const line = await blackLineSince(tx as unknown as Db, d.drmsId, d.vantageEquipmentId!, guardStart, usedLines, usedWorkItems);
             if (line !== null) {
               outcome = 'covered';
-              reason = 'vantage_order';
-              coveredLineId = line;
+              if (line.kind === 'service_call') {
+                reason = 'service_call';
+                coveredWorkItemId = line.id;
+              } else {
+                reason = 'vantage_order';
+                coveredLineId = line.id;
+              }
             } else {
               const empty = c.source === 'empty_alarm' ? empties.find((e) => e.alarmId === c.alarmId) : undefined;
               const [p] = await tx
@@ -230,6 +237,7 @@ export async function evaluateSpareBlack(
             reason,
             proposalId,
             coveredLineId,
+            coveredWorkItemId,
           })
           .onConflictDoNothing()
           .returning({ id: cartridgeChanges.id });
@@ -249,17 +257,32 @@ export async function evaluateSpareBlack(
 
 /**
  * The earliest black Vantage order line raised since the cartridge started that no earlier change
- * has used (order dates are London dates at midnight UTC). Lines that a consumed proposal was
- * closed by (`vantage_sales_order_line_id`) are consumed too.
+ * has used (order dates are London dates at midnight UTC), or black toner an engineer booked on a
+ * service call to the machine since then (dated the visit day); on the same day the order line wins.
+ * Lines and call parts that a consumed proposal was closed by (`vantage_sales_order_line_id`,
+ * `vantage_work_item_id`) are consumed too.
  */
-async function blackLineSince(db: Db, drmsId: string, vantageEquipmentId: number, start: Date, usedLines: number[]): Promise<number | null> {
+async function blackLineSince(
+  db: Db,
+  drmsId: string,
+  vantageEquipmentId: number,
+  start: Date,
+  usedLines: number[],
+  usedWorkItems: number[] = [],
+): Promise<{ kind: 'sales_order' | 'service_call'; id: number } | null> {
   const closedByProposal = await db
-    .select({ id: replenishmentProposals.vantageSalesOrderLineId })
+    .select({ id: replenishmentProposals.vantageSalesOrderLineId, workItemId: replenishmentProposals.vantageWorkItemId })
     .from(replenishmentProposals)
-    .where(and(eq(replenishmentProposals.drmsEquipmentId, drmsId), isNotNull(replenishmentProposals.vantageSalesOrderLineId)));
-  const used = [...usedLines, ...closedByProposal.map((r) => r.id!)];
+    .where(
+      and(
+        eq(replenishmentProposals.drmsEquipmentId, drmsId),
+        or(isNotNull(replenishmentProposals.vantageSalesOrderLineId), isNotNull(replenishmentProposals.vantageWorkItemId)),
+      ),
+    );
+  const used = [...usedLines, ...closedByProposal.map((r) => r.id).filter((x): x is number => x !== null)];
+  const usedItems = new Set([...usedWorkItems, ...closedByProposal.map((r) => r.workItemId).filter((x): x is number => x !== null)]);
   const [row] = await db
-    .select({ id: vantageSalesOrderLines.vantageId })
+    .select({ id: vantageSalesOrderLines.vantageId, orderDate: vantageSalesOrders.orderDate })
     .from(vantageSalesOrderLines)
     .innerJoin(vantageSalesOrders, eq(vantageSalesOrders.vantageId, vantageSalesOrderLines.salesOrderId))
     .where(
@@ -274,7 +297,11 @@ async function blackLineSince(db: Db, drmsId: string, vantageEquipmentId: number
     )
     .orderBy(asc(vantageSalesOrders.orderDate), asc(vantageSalesOrderLines.vantageId))
     .limit(1);
-  return row?.id ?? null;
+  const call = (await loadServiceCallTonerLines(db, { equipmentIds: [vantageEquipmentId], since: start })).find(
+    (c) => c.colour === 'black' && !usedItems.has(c.workItemId),
+  );
+  if (call && (!row || !row.orderDate || call.visitDay < row.orderDate)) return { kind: 'service_call', id: call.workItemId };
+  return row ? { kind: 'sales_order', id: row.id } : null;
 }
 
 /**

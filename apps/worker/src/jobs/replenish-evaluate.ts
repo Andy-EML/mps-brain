@@ -51,6 +51,18 @@ export function orderedInVantage(state: ColourOrderState, proposalCreatedAt: Dat
   return null;
 }
 
+/**
+ * The service call that makes a pending proposal redundant, as its reference (`'Call 2611-0046'`), or
+ * null: an engineer booked toner of this colour on a call whose visit day is on or after the London
+ * day the proposal was made (the same day-level rule as an open Vantage order). Checked before
+ * {@link orderedInVantage} so the note says where the toner came from.
+ */
+export function suppliedOnCall(state: ColourOrderState, proposalCreatedAt: Date): string | null {
+  const call = state.lastServiceCall;
+  if (call?.orderDate && call.orderDate >= londonDayAsUtc(proposalCreatedAt)) return call.reference ?? 'a service call';
+  return null;
+}
+
 export interface ReplenishEvaluateDeps {
   db: Db;
   now?: () => Date;
@@ -199,8 +211,10 @@ export async function runReplenishEvaluate(deps: ReplenishEvaluateDeps): Promise
     const deliveryNoteIds = new Set<number>();
     for (const p of mine) {
       if (p.status !== 'pending' || p.shelfId !== null || coversChange.has(p.id)) continue;
-      const ordered = states ? orderedInVantage(states[p.colour], p.createdAt) : null;
-      if (ordered !== null) toSupersede.push({ id: p.id, note: `ordered in Vantage (${ordered})` });
+      const onCall = states ? suppliedOnCall(states[p.colour], p.createdAt) : null;
+      const ordered = states && onCall === null ? orderedInVantage(states[p.colour], p.createdAt) : null;
+      if (onCall !== null) toSupersede.push({ id: p.id, note: `supplied on service call (${onCall})` });
+      else if (ordered !== null) toSupersede.push({ id: p.id, note: `ordered in Vantage (${ordered})` });
       else if (coveredColours.has(p.colour)) toSupersede.push({ id: p.id, note: 'covered by site stock' });
       else if (!d.autoReplenish) toSupersede.push({ id: p.id, note: 'auto-replenish switched off' });
       else if (p.trigger === 'alarm' && toBeSupersededByDelivery(p, deliveriesByDevice.get(d.drmsId))) {
