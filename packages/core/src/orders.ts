@@ -114,3 +114,36 @@ export function classifyOrderLine(line: OrderLineText, context?: OrderLineContex
 export function isOrderColour(value: string | null | undefined): value is OrderColour {
   return value != null && (ORDER_COLOURS as readonly string[]).includes(value);
 }
+
+/**
+ * Parts an engineer books against a service call that are never toner, even when the text names a
+ * colour ("IUP35Y - Yellow IU", "Black Drum Unit", "IU Chip MF3303 C,M,Y,K", "Toner Joint").
+ */
+const NOT_TONER_PATTERN = /\b(?:drums?|iu|iup\w*|imaging|developing|developer|dev|chips?|joint|staples?|fuser|belt|roller)\b/i;
+
+/** A waste toner part that does not say "toner": "Waste Box", "Waste Bottle". */
+const WASTE_CONTAINER_PATTERN = /\bwaste\b.*\b(?:box|bottle|container)\b/i;
+
+export interface WorkItemText {
+  /** The expanded `Item.Description` of a Vantage `WorkItem`. */
+  description?: string | null;
+  /** The expanded `Item.PartNumber`; never used to pick a colour (see {@link OrderLineText}). */
+  partNumber?: string | null;
+}
+
+/**
+ * Classifies one part an engineer booked on a service call (a Vantage `WorkItem`), so a toner
+ * dropped off or fitted on a call can count like a toner sales-order line.
+ *
+ * Only toner and waste toner count: the description must look like toner (the word "toner" or a
+ * `TN…`/`TNP…` part number) or be a waste box/bottle, and must not be a drum, imaging unit,
+ * developer, chip, joint, staples or other wear part. Anything else is `unknown`. The colour then
+ * comes from {@link classifyOrderLine} on the description, so the mono-device black fallback applies.
+ */
+export function classifyWorkItem(item: WorkItemText, context?: OrderLineContext): OrderLineClassification {
+  const text = item.description ?? '';
+  const unknown: OrderLineClassification = { colour: 'unknown', source: 'none' };
+  if (text.trim() === '' || NOT_TONER_PATTERN.test(text)) return unknown;
+  if (!TONER_LIKE_PATTERN.test(text) && !WASTE_CONTAINER_PATTERN.test(text)) return unknown;
+  return classifyOrderLine({ itemDescription: text, partNumber: item.partNumber }, context);
+}
