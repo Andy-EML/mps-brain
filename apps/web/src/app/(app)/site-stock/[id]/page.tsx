@@ -1,5 +1,7 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { getSelfManaged, getShelf } from '@mps/db/queries';
 import { cn } from 'cn';
@@ -26,7 +28,16 @@ import { deviceHref } from '@/lib/device-origin';
 import { formatDateTime, formatNumber, pluralise } from '@/lib/format';
 import { shelfErrorMessage } from '@/lib/shelf-form';
 
-export const metadata = { title: 'Site stock shelf · MPS Dashboard' };
+/** One shelf read per request, shared by generateMetadata and the page. */
+const loadShelf = cache((id: number) => getShelf(getDb(), id));
+
+/** The tab title names the shelf (site · family). Signed-out requests are redirected first. */
+export async function generateMetadata({ params }: PageProps<'/site-stock/[id]'>): Promise<Metadata> {
+  await requireUser();
+  const { id } = await params;
+  const shelf = /^\d{1,9}$/.test(id) ? await loadShelf(Number(id)) : null;
+  return { title: `${shelf ? `${shelf.siteName} · ${shelf.familyName}` : 'Site stock shelf'} · MPS Dashboard` };
+}
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -53,7 +64,7 @@ export default async function ShelfPage({ params, searchParams }: PageProps<'/si
   if (!/^\d{1,9}$/.test(id)) notFound();
 
   const db = getDb();
-  const shelf = await getShelf(db, Number(id));
+  const shelf = await loadShelf(Number(id));
   if (!shelf) notFound();
   // The shelf's customer (or its head office) keeps its own toner: the shelf is kept, but no top-ups.
   const selfManaged = await getSelfManaged(db, shelf.vantageCustomerId);

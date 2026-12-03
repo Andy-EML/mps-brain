@@ -1,4 +1,5 @@
-import { Fragment } from 'react';
+import { Fragment, cache } from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft, Boxes, EyeOff } from 'lucide-react';
 import { notFound } from 'next/navigation';
@@ -64,7 +65,16 @@ import { hrefWith } from '@/lib/href';
 import { settingsErrorMessage } from '@/lib/settings-form';
 import { shelfErrorMessage } from '@/lib/shelf-form';
 
-export const metadata = { title: 'Device · MPS Dashboard' };
+/** One device read per request, shared by generateMetadata and the page. */
+const loadDevice = cache((id: string) => getDevice(getDb(), id));
+
+/** The tab title names the device. Signed-out requests are redirected before any lookup. */
+export async function generateMetadata({ params }: PageProps<'/devices/[id]'>): Promise<Metadata> {
+  await requireUser();
+  const { id } = await params;
+  const detail = await loadDevice(id);
+  return { title: `${detail ? detail.displayName : 'Device'} · MPS Dashboard` };
+}
 
 /** Rows in the counter-history table, per the brief. */
 const HISTORY_ROWS = 30;
@@ -209,7 +219,7 @@ export default async function DeviceDetailPage({ params, searchParams }: PagePro
   const shelfError = shelfErrorCode ? shelfErrorMessage(shelfErrorCode) : null;
 
   const db = getDb();
-  const detail = await getDevice(db, id);
+  const detail = await loadDevice(id);
   if (!detail) notFound();
 
   const vantageEquipmentId = detail.link.vantageEquipmentId;

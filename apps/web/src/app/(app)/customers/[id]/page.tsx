@@ -1,5 +1,7 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { ArrowLeft, Boxes, ChevronRight, PackageX } from 'lucide-react';
 import {
   getCustomer,
@@ -41,7 +43,16 @@ import { formatDate, formatNumber, pluralise } from '@/lib/format';
 import { settingsErrorMessage } from '@/lib/settings-form';
 import { shelfErrorMessage } from '@/lib/shelf-form';
 
-export const metadata = { title: 'Customer · MPS Dashboard' };
+/** One customer read per request, shared by generateMetadata and the page. */
+const loadCustomer = cache((id: number) => getCustomer(getDb(), id));
+
+/** The tab title names the customer. Signed-out requests get the generic title (the page redirects). */
+export async function generateMetadata({ params }: PageProps<'/customers/[id]'>): Promise<Metadata> {
+  await requireUser();
+  const { id: rawId } = await params;
+  const customer = /^\d{1,9}$/.test(rawId) ? await loadCustomer(Number(rawId)) : null;
+  return { title: `${customer ? (customer.name ?? `Customer ${rawId}`) : 'Customer'} · MPS Dashboard` };
+}
 
 /** Toner orders shown: the last 12 months on the order date. */
 const ORDER_MONTHS = 12;
@@ -144,7 +155,7 @@ export default async function CustomerPage({ params, searchParams }: PageProps<'
   const query = await searchParams;
 
   const db = getDb();
-  const customer = await getCustomer(db, id);
+  const customer = await loadCustomer(id);
   if (!customer) notFound();
 
   // `here` carries the Customers list view this page was opened from: a device or shelf opened
