@@ -79,6 +79,8 @@ export interface CartridgeRow {
   orderDate: Date;
   quantity: number;
   salesOrderId: number;
+  /** A service call's label ("Call 2611-0046"); null for a sales order, which is looked up by id. */
+  reference: string | null;
   /** Pages the delivery did, `—`-free: a number, "In use · 1,200 so far", or a reason. */
   pagesText: string;
   /** Pages per cartridge, or a reason. */
@@ -111,7 +113,7 @@ export function cartridgeRows(
       pagesText = formatNumber(Math.round(k.pagesDone));
       perCartridgeText = k.pagesPerCartridge === null ? '—' : formatNumber(Math.round(k.pagesPerCartridge));
     }
-    rows.push({ key: `${k.salesOrderId}-${k.lineId}`, orderDate: k.orderDate, quantity: k.quantity, salesOrderId: k.salesOrderId, pagesText, perCartridgeText, inUse });
+    rows.push({ key: `${k.salesOrderId}-${k.lineId}`, orderDate: k.orderDate, quantity: k.quantity, salesOrderId: k.salesOrderId, reference: k.reference ?? null, pagesText, perCartridgeText, inUse });
   }
   return rows;
 }

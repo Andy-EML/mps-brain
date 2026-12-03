@@ -137,7 +137,7 @@ export function ReviewDetailPanel({
         </Section>
       </div>
 
-      <Section title="Recent sales orders">
+      <Section title="Recent orders and service calls">
         {d.orders.length === 0 ? (
           <Empty>No sales orders in Vantage for this device.</Empty>
         ) : (
@@ -194,7 +194,7 @@ function RecentOrder({ order: o }: { order: ReviewOrder }) {
         <span className="w-24 shrink-0 text-muted-foreground tabular-nums">{formatDate(o.orderDate)}</span>
         <span className="min-w-0 flex-1 truncate font-mono">{o.reference ?? `#${o.vantageId}`}</span>
         <ToneBadge tone={o.open ? 'warn' : 'muted'} dot={false} className="shrink-0 px-2 py-0.5 text-[11px]">
-          {o.open ? 'Open' : 'Completed'}
+          {o.open ? 'Open' : o.source === 'service_call' ? 'Service call' : 'Completed'}
         </ToneBadge>
       </div>
       {hasLines ? (

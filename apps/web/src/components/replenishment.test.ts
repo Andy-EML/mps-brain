@@ -3,6 +3,7 @@ import {
   colourLabel,
   compactProposalText,
   decisionBackPath,
+  orderContext,
   orderHref,
   orderStatusLabel,
   orderProgress,
@@ -278,5 +279,20 @@ describe('orderProgress', () => {
 
   it('ignores a colour rejected or failed earlier, and copes with a matched colour that has no reference', () => {
     expect(orderProgress([p('black', 'ordered'), p('cyan', 'approved'), p('magenta', 'rejected')])).toEqual({ inVantage: 'Black', waiting: 'Cyan' });
+  });
+});
+
+describe('orderContext', () => {
+  const at = new Date('2026-11-10T00:00:00Z');
+  it('labels a service call as the call, dated the visit, by the engineer', () => {
+    expect(orderContext({ openOrder: null, lastOrder: { reference: 'Call 2611-0046', orderDate: at, source: 'service_call', open: false } })).toEqual({
+      text: 'Last: Call 2611-0046 · 10 Nov 2026 (engineer)',
+      open: false,
+    });
+  });
+  it('keeps a sales order as it was, and an open order first', () => {
+    expect(orderContext({ openOrder: null, lastOrder: { reference: 'SO2606-0253', orderDate: at, source: 'vantage', open: false } })?.text).toBe('Last: SO2606-0253 · 10 Nov 2026');
+    expect(orderContext({ openOrder: { reference: 'SO9', orderDate: at, source: 'vantage' }, lastOrder: null })).toEqual({ text: 'Open order SO9 · 10 Nov 2026', open: true });
+    expect(orderContext({ openOrder: null, lastOrder: null })).toBeNull();
   });
 });

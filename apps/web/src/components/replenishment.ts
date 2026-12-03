@@ -1,6 +1,6 @@
 import { REPLENISH_COLOURS, type ReplenishColour } from '@mps/core';
 import type { OrderStatus, ProposalStatus, ProposalTrigger } from '@mps/db';
-import type { CartridgeChangeRef, EffectiveSettings, SettingSource } from '@mps/db/queries';
+import type { CartridgeChangeRef, EffectiveSettings, QueueProposal, SettingSource } from '@mps/db/queries';
 import type { Tone } from '@/components/toner';
 // Relative, not `@/lib/format`: Vitest has no `@/` alias and this module is unit-tested.
 import { formatDate, formatDayMonth } from '../lib/format';
@@ -260,4 +260,21 @@ export function proposalStatusLink(p: {
   if (p.status === 'pending' && p.holdReason) return { text: 'Probably on site', href: '/orders?tab=on-site' };
   const entry = PROPOSAL_STATUS[p.status];
   return p.status === 'superseded' ? { ...entry, text: supersededText(p.note) } : entry;
+}
+
+/**
+ * What is already known about orders for this colour: an open one outranks the last one. Toner an
+ * engineer booked on a service call reads "Last: Call 2611-0046 · 10 Nov 2026 (engineer)".
+ */
+export function orderContext(p: Pick<QueueProposal, 'openOrder' | 'lastOrder'>): { text: string; open: boolean } | null {
+  if (p.openOrder) {
+    const ref = p.openOrder.reference ?? 'without a reference';
+    return { text: `Open order ${ref}${p.openOrder.orderDate ? ` · ${formatDate(p.openOrder.orderDate)}` : ''}`, open: true };
+  }
+  if (p.lastOrder) {
+    const ref = p.lastOrder.reference ?? '—';
+    const by = p.lastOrder.source === 'service_call' ? ' (engineer)' : '';
+    return { text: `Last: ${ref}${p.lastOrder.orderDate ? ` · ${formatDate(p.lastOrder.orderDate)}` : ''}${by}`, open: false };
+  }
+  return null;
 }

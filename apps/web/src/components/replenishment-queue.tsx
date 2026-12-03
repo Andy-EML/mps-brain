@@ -20,6 +20,7 @@ import { CopyText } from '@/components/copy-text';
 import {
   colourLabel,
   compactProposalText,
+  orderContext,
   orderProgress,
   orderStatusLabel,
   orderStatusTone,
@@ -160,19 +161,6 @@ function DeviceHeading({ device, back }: { device: QueueDevice; back: string }) 
       {device.serial ? <CopyText text={device.serial} className="text-xs text-muted-foreground" /> : null}
     </div>
   );
-}
-
-/** What is already known about orders for this colour: an open one outranks the last one. */
-function orderContext(p: QueueProposal): { text: string; open: boolean } | null {
-  if (p.openOrder) {
-    const ref = p.openOrder.reference ?? 'without a reference';
-    return { text: `Open order ${ref}${p.openOrder.orderDate ? ` · ${formatDate(p.openOrder.orderDate)}` : ''}`, open: true };
-  }
-  if (p.lastOrder) {
-    const ref = p.lastOrder.reference ?? '—';
-    return { text: `Last: ${ref}${p.lastOrder.orderDate ? ` · ${formatDate(p.lastOrder.orderDate)}` : ''}`, open: false };
-  }
-  return null;
 }
 
 /* ---------------------------------------------------------------- Review */

@@ -106,6 +106,12 @@ describe('cartridgeRows', () => {
     expect(row?.pagesText).toBe('In use · ~1,200 so far');
   });
 
+  it("carries a service call's label for the Order / call column", () => {
+    const [row] = cartridgeRows({ cartridges: [{ ...cart('2026-11-10', null), salesOrderId: -10599, reference: 'Call 2611-0046' }], pagesSinceLastOrder: 10, pagesSinceEstimated: false });
+    expect(row).toMatchObject({ salesOrderId: -10599, reference: 'Call 2611-0046' });
+    expect(cartridgeRows({ cartridges: [cart('2026-10-01', null)], pagesSinceLastOrder: 10, pagesSinceEstimated: false })[0]?.reference).toBeNull();
+  });
+
   it('stops at the limit', () => {
     const many = Array.from({ length: 12 }, (_, i) => cart(`2026-0${(i % 9) + 1}-${String(i + 10)}`, 1000));
     expect(cartridgeRows({ cartridges: many, pagesSinceLastOrder: null, pagesSinceEstimated: false }, 8)).toHaveLength(8);

@@ -175,7 +175,7 @@ function CartridgeList({ c, orderRefs }: { c: ColourYield; orderRefs: Record<num
             <tr>
               <th className={HEAD}>Ordered</th>
               <th className={HEAD}>Qty</th>
-              <th className={HEAD}>Sales order</th>
+              <th className={HEAD}>Order / call</th>
               <th className={HEAD}>Pages</th>
               <th className={HEAD}>Per cartridge</th>
             </tr>
@@ -185,7 +185,7 @@ function CartridgeList({ c, orderRefs }: { c: ColourYield; orderRefs: Record<num
               <tr key={r.key} className="border-t border-line/70">
                 <td className={cn(CELL, 'py-2 whitespace-nowrap tabular-nums')}>{formatDate(r.orderDate)}</td>
                 <td className={cn(CELL, 'py-2 tabular-nums')}>{formatNumber(r.quantity)}</td>
-                <td className={cn(CELL, 'py-2 font-mono text-[12px]')}>{orderRefs[r.salesOrderId] ?? `#${r.salesOrderId}`}</td>
+                <td className={cn(CELL, 'py-2 font-mono text-[12px]')}>{orderRefs[r.salesOrderId] ?? r.reference ?? `#${r.salesOrderId}`}</td>
                 <td className={cn(CELL, 'py-2 tabular-nums', !/^\d/.test(r.pagesText) && 'text-muted-foreground')}>{r.pagesText}</td>
                 <td className={cn(CELL, 'py-2 tabular-nums')}>{r.perCartridgeText}</td>
               </tr>
