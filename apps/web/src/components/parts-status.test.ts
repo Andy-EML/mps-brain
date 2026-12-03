@@ -46,11 +46,13 @@ describe('part state', () => {
     expect(partStateLabel('predicted')).toBe('Predicted');
     expect(partStateLabel('cleared')).toBe('Cleared');
     expect(partStateLabel('ok')).toBe('OK');
+    expect(partStateLabel('unknown')).toBe('Unknown');
     expect(partStateTone('end')).toBe('critical');
     expect(partStateTone('near_end')).toBe('warn');
     expect(partStateTone('predicted')).toBe('warn');
     expect(partStateTone('cleared')).toBe('muted');
     expect(partStateTone('ok')).toBe('ok');
+    expect(partStateTone('unknown')).toBe('muted');
   });
   it('puts the alarm date in the tooltip', () => {
     expect(partStateTitle(row({ state: 'end', alarm: { level: 'end', receivedAt: new Date('2026-11-02T10:00:00Z') } }))).toBe(

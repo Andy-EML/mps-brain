@@ -15,7 +15,7 @@ import {
   vantageWorkVisits,
 } from '../schema';
 import { createTestDb, type TestDb } from '../testing';
-import { getDeviceParts } from './device-parts';
+import { getDeviceParts, partStateFor } from './device-parts';
 import { saveModelPartLivesForFamily, setFamilyPartLives, setModelPartLives } from './pm-queries';
 import { saveFamily } from './site-stock-actions';
 import { listFamilies } from './site-stock';
@@ -114,7 +114,15 @@ describe('getDeviceParts', () => {
       'drum:K', 'drum:C', 'drum:M', 'drum:Y',
       'transfer_belt', 'fuser',
     ]);
-    expect(r.parts.every((p) => p.state === 'ok' && p.lastFitted === null && p.pagesSince === null)).toBe(true);
+    // No alarm, no fit and no page count: nothing to call it OK on.
+    expect(r.parts.every((p) => p.state === 'unknown' && p.lastFitted === null && p.pagesSince === null)).toBe(true);
+  });
+
+  it('calls parts with no alarm OK once there is a page count, even with no fit on record', async () => {
+    await reading('2026-11-20', 5000, 1000);
+    const r = await getDeviceParts(t.db, { vantageEquipmentId: 1 }, NOW);
+    expect(r.pagesNow).toBe(6000);
+    expect(r.parts.every((p) => p.state === 'ok')).toBe(true);
   });
 
   it('shows developer rows for every colour once there is a developer fit, alarm or rated life', async () => {
@@ -366,5 +374,21 @@ describe('getDeviceParts', () => {
         expect(await t.db.select().from(modelPartLives)).toHaveLength(0);
       });
     });
+  });
+});
+
+describe('partStateFor', () => {
+  const at = new Date('2026-10-09T09:00:00Z');
+  it('is unknown with no alarm, no fit and no page count', () => {
+    expect(partStateFor({ alarm: null, fitDay: null, machineSeen: false })).toBe('unknown');
+  });
+  it('is ok with no alarm and a fit of the part or a machine that is being watched', () => {
+    expect(partStateFor({ alarm: null, fitDay: '2026-09-01', machineSeen: false })).toBe('ok');
+    expect(partStateFor({ alarm: null, fitDay: null, machineSeen: true })).toBe('ok');
+  });
+  it('is the alarm level until a fit on or after the alarm day clears it', () => {
+    expect(partStateFor({ alarm: { level: 'end', at }, fitDay: null, machineSeen: false })).toBe('end');
+    expect(partStateFor({ alarm: { level: 'near_end', at }, fitDay: '2026-10-08', machineSeen: true })).toBe('near_end');
+    expect(partStateFor({ alarm: { level: 'end', at }, fitDay: '2026-10-09', machineSeen: true })).toBe('cleared');
   });
 });

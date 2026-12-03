@@ -30,6 +30,7 @@ const STATE_LABEL: Record<PartState, string> = {
   predicted: 'Predicted',
   cleared: 'Cleared',
   ok: 'OK',
+  unknown: 'Unknown',
 };
 
 const STATE_TONE: Record<PartState, Tone> = {
@@ -38,6 +39,7 @@ const STATE_TONE: Record<PartState, Tone> = {
   predicted: 'warn',
   cleared: 'muted',
   ok: 'ok',
+  unknown: 'muted',
 };
 
 const STATE_TITLE: Record<PartState, string> = {
@@ -46,6 +48,7 @@ const STATE_TITLE: Record<PartState, string> = {
   predicted: 'Predicted to reach end soon — DRMS prediction',
   cleared: 'Had an alarm, fitted since',
   ok: 'No parts alarm',
+  unknown: 'No parts alarm, but no meter reading or visit on record to judge it by',
 };
 
 export const partStateLabel = (s: PartState): string => STATE_LABEL[s];

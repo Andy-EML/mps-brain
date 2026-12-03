@@ -34,8 +34,29 @@ import { INTERPOLATE_MAX_DAYS, meterAt, type YieldMeterPoint } from './toner-yie
 
 const DAY_MS = 86_400_000;
 
-/** `ok` = no alarm; `cleared` = there was an alarm but the part has been fitted since. */
-export type PartState = PartAlarmLevel | 'cleared' | 'ok';
+/**
+ * `ok` = no alarm; `cleared` = there was an alarm but the part has been fitted since; `unknown` = no
+ * alarm and nothing to judge the part by (no fit in the visit history and no page count), so "OK"
+ * would be a guess.
+ */
+export type PartState = PartAlarmLevel | 'cleared' | 'ok' | 'unknown';
+
+/**
+ * A part row's state. The latest alarm is the part's current state, and a fit on or after the
+ * alarm's (London) day clears it. With no alarm the part is `ok` only when there is some basis: a
+ * fit of this part on record, or some sign the machine is being watched at all (a page count, a
+ * visit on record, or parts alarms from DRMS); otherwise `unknown`.
+ */
+export function partStateFor(input: {
+  alarm: { level: PartAlarmLevel; at: Date } | null;
+  fitDay: string | null;
+  /** The machine has a page count, a visit on record or any parts alarm. */
+  machineSeen: boolean;
+}): PartState {
+  const { alarm, fitDay, machineSeen } = input;
+  if (alarm) return fitDay !== null && londonDay(alarm.at) <= fitDay ? 'cleared' : alarm.level;
+  return fitDay !== null || machineSeen ? 'ok' : 'unknown';
+}
 
 export interface PartStatusRow {
   part: PartKind;
@@ -324,6 +345,9 @@ export async function getDeviceParts(
   if (evidence('transfer_roller')) wanted.push({ part: 'transfer_roller', colour: null });
   wanted.push({ part: 'fuser', colour: null });
 
+  // Some basis for calling a part with no alarm OK (see partStateFor). The machine's page count, not
+  // the colour one: a colour part on a machine with a total meter but no colour meter still has one.
+  const machineSeen = pagesNow !== null || visits.length > 0 || alarms.size > 0;
   const parts: PartStatusRow[] = wanted.map(({ part, colour }) => {
     const key = `${part}:${colour ?? ''}`;
     const fit = fits.get(key) ?? null;
@@ -332,12 +356,11 @@ export async function getDeviceParts(
     // An alarm is cleared when the part was fitted on or after the alarm's day.
     // The latest alarm is the part's current state; a fit on or after its day clears it.
     const alarm = latest(all);
-    const cleared = alarm !== null && fitDay !== null && londonDay(alarm.at) <= fitDay;
-    const state: PartState = alarm ? (cleared ? 'cleared' : alarm.level) : 'ok';
 
     const useColour = colour === 'C' || colour === 'M' || colour === 'Y';
     const series = useColour ? colourSeries : combined;
     const nowPages = useColour ? colourPagesNow : pagesNow;
+    const state = partStateFor({ alarm, fitDay, machineSeen });
     let pagesSince: number | null = null;
     let estimated = false;
     if (fit && nowPages !== null) {
