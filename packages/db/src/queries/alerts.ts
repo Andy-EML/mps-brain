@@ -1,7 +1,8 @@
+import { deviceDisplayName } from '@mps/core';
 import { and, count, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import { deviceAlerts, drmsEquipment, users } from '../schema';
-import { sortOrder, type SortSpec } from './shared';
+import { drmsEquipmentName, sortOrder, type SortSpec } from './shared';
 
 /**
  * The three states an alert can be in, as the `/alerts` page presents them.
@@ -14,6 +15,10 @@ export type AlertStatus = 'open' | 'acknowledged' | 'cleared';
 export interface AlertRow {
   id: number;
   drmsId: string;
+  /**
+   * What to call the device: `deviceDisplayName` (@mps/core), as on the device pages — never the
+   * DRMS product name ("bizhub C3350i_Ver23"). Null only when the device is missing from our copy.
+   */
   deviceName: string | null;
   serial: string | null;
   customerName: string | null;
@@ -60,7 +65,9 @@ function alertRowsQuery(db: Db, o: AlertListOptions) {
     .select({
       id: deviceAlerts.id,
       drmsId: deviceAlerts.drmsEquipmentId,
-      deviceName: drmsEquipment.productName,
+      equipmentName: drmsEquipmentName(),
+      model: drmsEquipment.modelName,
+      known: drmsEquipment.drmsId,
       serial: drmsEquipment.serial,
       customerName: drmsEquipment.customerName,
       type: deviceAlerts.type,
@@ -77,7 +84,8 @@ function alertRowsQuery(db: Db, o: AlertListOptions) {
     .orderBy(
       ...sortOrder<AlertSortKey>(
         {
-          device: sql`lower(coalesce(${drmsEquipment.productName}, ${drmsEquipment.serial}, ${deviceAlerts.drmsEquipmentId}))`,
+          // Close to the name shown (`deviceDisplayName`): its own name, else customer and model.
+          device: sql`lower(coalesce(${drmsEquipmentName()}, ${drmsEquipment.customerName} || ' ' || ${drmsEquipment.modelName}, ${drmsEquipment.modelName}, ${drmsEquipment.serial}, ${deviceAlerts.drmsEquipmentId}))`,
           customer: sql`lower(${drmsEquipment.customerName})`,
           alert: sql`lower(${deviceAlerts.type})`,
           detected: sql`${deviceAlerts.firstDetectedAt}`,
@@ -90,11 +98,24 @@ function alertRowsQuery(db: Db, o: AlertListOptions) {
     .$dynamic();
 }
 
+type RawAlertRow = Awaited<ReturnType<typeof alertRowsQuery>>[number];
+
+/** The query row as an `AlertRow`, with the device's display name. */
+function toAlertRow({ equipmentName, model, known, ...r }: RawAlertRow): AlertRow {
+  return {
+    ...r,
+    deviceName:
+      known === null
+        ? null
+        : deviceDisplayName({ equipmentName, customerName: r.customerName, model, serial: r.serial, drmsId: r.drmsId }),
+  };
+}
+
 export async function listAlerts(
   db: Db,
   o: { includeCleared?: boolean; limit?: number; drmsId?: string; status?: AlertStatus } = {},
 ): Promise<AlertRow[]> {
-  return alertRowsQuery(db, o).limit(o.limit ?? 50);
+  return (await alertRowsQuery(db, o).limit(o.limit ?? 50)).map(toAlertRow);
 }
 
 /** One page of alerts plus the total they are a page of (same filter, sortable). */
@@ -106,7 +127,7 @@ export async function listAlertsPage(
     alertRowsQuery(db, o).limit(o.limit).offset(o.offset),
     db.select({ n: count() }).from(deviceAlerts).where(alertWhere(o)),
   ]);
-  return { rows, total: Number(totalRow?.n ?? 0) };
+  return { rows: rows.map(toAlertRow), total: Number(totalRow?.n ?? 0) };
 }
 
 export type AlertCounts = Record<AlertStatus, number>;

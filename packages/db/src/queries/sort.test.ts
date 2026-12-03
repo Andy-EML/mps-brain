@@ -277,7 +277,8 @@ describe('sortable list queries', () => {
       expect((await col('alert', 'asc')).map((r) => r.type)).toEqual(['a_alert', 'b_alert', 'c_alert', 'd_alert']);
       expect((await col('alert', 'desc')).map((r) => r.type)).toEqual(['d_alert', 'c_alert', 'b_alert', 'a_alert']);
       expect((await col('detected', 'asc')).map((r) => r.drmsId)).toEqual(['X1', 'X2', 'X3', 'X4']);
-      expect((await col('device', 'asc')).map((r) => r.drmsId)).toEqual(['X2', 'X1', 'X3', 'X4']);
+      // By the name shown: customer and model here (amy bizhub A, Mid bizhub C, X4, Zed bizhub B).
+      expect((await col('device', 'asc')).map((r) => r.drmsId)).toEqual(['X2', 'X3', 'X4', 'X1']);
     });
   });
 });

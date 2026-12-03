@@ -1,7 +1,8 @@
+import { deviceDisplayName } from '@mps/core';
 import { and, asc, count, desc, eq, ilike, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../client';
 import { deviceLinks, drmsEquipment, linkIssues, vantageEquipment } from '../schema';
-import { notHiddenDevice, sortOrder, type SortSpec } from './shared';
+import { drmsEquipmentName, notHiddenDevice, sortOrder, type SortSpec } from './shared';
 
 /**
  * Link issues about a hidden device are nobody's to fix, so every list and count here leaves them
@@ -21,6 +22,10 @@ export interface IssueRow {
   type: string;
   status: string;
   drmsId: string | null;
+  /**
+   * What to call the DRMS device: `deviceDisplayName` (@mps/core), as on the device pages — never
+   * the DRMS product name ("ineo+258_Ver42"). Null when there is no DRMS device in our copy.
+   */
   drmsName: string | null;
   drmsSerial: string | null;
   vantageId: number | null;
@@ -78,7 +83,10 @@ export async function listIssues(
       type: linkIssues.type,
       status: linkIssues.status,
       drmsId: linkIssues.drmsEquipmentId,
-      drmsName: drmsEquipment.productName,
+      drmsKnown: drmsEquipment.drmsId,
+      drmsEquipmentName: drmsEquipmentName(),
+      drmsModel: drmsEquipment.modelName,
+      drmsCustomerName: drmsEquipment.customerName,
       drmsSerial: drmsEquipment.serial,
       vantageId: linkIssues.vantageEquipmentId,
       vantageSerial: vantageEquipment.serial,
@@ -98,7 +106,8 @@ export async function listIssues(
         {
           issue: sql`lower(${linkIssues.type})`,
           // The DRMS device the issue is about; an issue about Vantage equipment alone has none.
-          device: sql`lower(coalesce(${drmsEquipment.productName}, ${drmsEquipment.serial}, ${linkIssues.drmsEquipmentId}))`,
+          // Close to the name shown (`deviceDisplayName`): its own name, else customer and model.
+          device: sql`lower(coalesce(${drmsEquipmentName()}, ${drmsEquipment.customerName} || ' ' || ${drmsEquipment.modelName}, ${drmsEquipment.modelName}, ${drmsEquipment.serial}, ${linkIssues.drmsEquipmentId}))`,
           vantage: sql`lower(coalesce(${vantageEquipment.serial}, ${linkIssues.vantageEquipmentId}::text))`,
           seen: sql`${linkIssues.lastSeen}`,
         },
@@ -125,7 +134,15 @@ export async function listIssues(
   const countsByType: Record<string, number> = {};
   for (const t of typeCounts) countsByType[t.type] = t.n;
 
-  return { rows, total: totalRow?.n ?? 0, countsByType };
+  const shown: IssueRow[] = rows.map(({ drmsKnown, drmsEquipmentName: equipmentName, drmsModel, drmsCustomerName, ...r }) => ({
+    ...r,
+    drmsName:
+      drmsKnown === null || r.drmsId === null
+        ? null
+        : deviceDisplayName({ equipmentName, customerName: drmsCustomerName, model: drmsModel, serial: r.drmsSerial, drmsId: r.drmsId }),
+  }));
+
+  return { rows: shown, total: totalRow?.n ?? 0, countsByType };
 }
 
 export interface GetIssueCountsOptions {

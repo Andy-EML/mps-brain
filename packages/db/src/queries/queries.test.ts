@@ -825,7 +825,8 @@ describe('queries', () => {
       const alerts = await listAlerts(t.db);
       expect(alerts).toHaveLength(1);
       expect(alerts[0]).toMatchObject({ drmsId: f.drms.offline, type: 'SC-541', acknowledgedAt: null });
-      expect(alerts[0]?.deviceName).toBe('Beta Branch MFP');
+      // The display name (customer and model here), never the DRMS product name.
+      expect(alerts[0]?.deviceName).toBe('Beta Co bizhub C3320i');
     });
 
     it('drmsId narrows to one device, as the device detail page needs', async () => {
