@@ -21,7 +21,7 @@ import { loadPlanRows, type BoardColumnStored } from './pm-plan';
 import { clearPmActions, loadManualResets, loadOpenPmActions, resolvePmAction, type PmAction, type PmActionClearedReason } from './pm-actions';
 import { computePm, groupVisits, DEFAULT_PM_SETTINGS, type PmResult, type PmSettings, type PmStatus, type VisitUnit } from './pm-due';
 import { SettingsError } from './settings';
-import { compareBy, notHiddenDevice, type SortSpec, type SortValue } from './shared';
+import { compareBy, customerTownSql, notHiddenDevice, type SortSpec, type SortValue } from './shared';
 
 const PM_SETTINGS_KEY = 'pm_settings';
 
@@ -334,7 +334,7 @@ async function loadMachines(db: Db, ids: number[] | null): Promise<MachineRow[]>
       vantageEquipmentId: vantageEquipment.vantageId,
       drmsEquipmentId: deviceLinks.drmsEquipmentId,
       customerName: vantageEquipment.customerName,
-      town: sql<string | null>`nullif(btrim(${vantageCustomers.raw}->>'Town'), '')`,
+      town: customerTownSql(),
       customerId: vantageEquipment.vantageCustomerId,
       postCode: sql<string | null>`nullif(btrim(${vantageCustomers.raw}->>'PostCode'), '')`,
       county: sql<string | null>`nullif(btrim(${vantageCustomers.raw}->>'County'), '')`,

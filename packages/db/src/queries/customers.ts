@@ -25,7 +25,7 @@ import {
   type DeviceRow,
   type RawDeviceRow,
 } from './devices';
-import { compareBy, drmsEquipmentName, lastAlarmSubquery, notHiddenDevice, toNumberOrNull, type SortSpec, type SortValue } from './shared';
+import { compareBy, customerTownSql, drmsEquipmentName, lastAlarmSubquery, notHiddenDevice, toNumberOrNull, type SortSpec, type SortValue } from './shared';
 import { listShelfSummariesByIds, type ShelfSummary } from './site-stock';
 
 export interface VantageCustomerMatch {
@@ -92,7 +92,7 @@ export interface CustomerRow {
   otherDealer: OtherDealerInfo;
 }
 
-const townSql = sql<string | null>`nullif(btrim(${vantageCustomers.raw}->>'Town'), '')`;
+const townSql = customerTownSql();
 
 /** Per-customer figures, by the customer the device's active link points at. One grouped query each. */
 async function ownStats(db: Db) {

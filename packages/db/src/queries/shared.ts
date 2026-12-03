@@ -1,7 +1,7 @@
 import { DELIVERY_LEVEL, effectiveTonerLevel, type TonerColour } from '@mps/core';
 import { eq, max, sql, type AnyColumn, type SQL, type SQLWrapper } from 'drizzle-orm';
 import type { Db } from '../client';
-import { counterSnapshots, counterValues, deviceAlarms, drmsEquipment, hiddenDevices } from '../schema';
+import { counterSnapshots, counterValues, deviceAlarms, drmsEquipment, hiddenDevices, vantageCustomers } from '../schema';
 import type { effectiveSettingsSubquery } from './settings';
 
 /** Counter names this project cares about (see CLAUDE.md / global-constraints for the real values). */
@@ -17,6 +17,16 @@ export const METER_NAMES = {
   colour: 'Full Color:Total',
   scan: 'Scanner/FAX:Scan',
 } as const;
+
+/**
+ * A Vantage customer's town: `Town`, else (Town left blank in Vantage) the last of `Address4` /
+ * `Address3`, which is where the locality goes when the town box is skipped ("3 Hercules House,
+ * Calleva Park, Aldermaston"). Address1 and Address2 are never used: they are the street lines.
+ */
+export function customerTownSql(): SQL<string | null> {
+  const field = (name: string) => sql`nullif(btrim(${vantageCustomers.raw}->>${name}), '')`;
+  return sql<string | null>`coalesce(${field('Town')}, ${field('Address4')}, ${field('Address3')})`;
+}
 
 /**
  * DRMS's own equipment `Name` ("Hazell & Jefferies Downstairs C450i"), kept only in `raw`. Not the
