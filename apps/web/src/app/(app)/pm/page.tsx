@@ -228,7 +228,7 @@ export default async function PmDuePage({ searchParams }: PageProps<'/pm'>) {
                 townSort: base.townSort as string | undefined,
                 ...filters.facets,
               }}
-              className="w-[280px]"
+              className="w-[320px]"
             />
             <Link
               href="/pm/planner"
@@ -341,7 +341,8 @@ export default async function PmDuePage({ searchParams }: PageProps<'/pm'>) {
             </p>
           ) : (
             <div className="w-full overflow-x-auto">
-              <table className="w-full min-w-[880px] border-collapse">
+              {/* min-w fits the list column at 1440px (it is ~860px there); narrower screens scroll. */}
+              <table className="w-full min-w-[760px] border-collapse">
                 <thead>
                   <tr className="border-b border-line">
                     <SortHeader label="Customer" sortKey="customer" className={cn(HEAD, 'pl-4')} {...sorting} />

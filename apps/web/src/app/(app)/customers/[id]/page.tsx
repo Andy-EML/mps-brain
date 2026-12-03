@@ -485,11 +485,13 @@ export default async function CustomerPage({ params, searchParams }: PageProps<'
               No site stock shelves{isHeadOffice ? ' at this head office or its sites' : ' for this customer'}.
             </p>
           ) : (
-            <div className="grid gap-4 border-t border-line px-5 py-4 lg:grid-cols-2">
+            // One shelf per row: a shelf's holdings form is wider than half the card at desktop widths,
+            // so side by side the second one overflowed the card's right edge.
+            <div className="grid gap-6 border-t border-line px-5 py-4">
               {shelves.map((shelf) => {
                 const title = `${shelf.siteName} · ${shelf.familyName}`;
                 return (
-                  <div key={shelf.id} id={`shelf-${shelf.id}`} className="grid scroll-mt-6 content-start gap-2">
+                  <div key={shelf.id} id={`shelf-${shelf.id}`} className="grid min-w-0 scroll-mt-6 content-start gap-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <Link

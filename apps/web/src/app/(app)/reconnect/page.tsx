@@ -41,7 +41,13 @@ const EMPTY: Record<ReconnectFilter, string> = {
   unmonitored: 'Every machine on a Vantage contract has sent DRMS a meter reading.',
 };
 
-const HEAD = 'px-5 py-2.5 text-[11px] font-medium tracking-wider text-muted-foreground uppercase';
+const HEAD = 'px-3 py-2.5 text-[11px] font-medium tracking-wider text-muted-foreground uppercase first:pl-5 last:pr-5';
+/**
+ * Cell padding: tighter than elsewhere so six or seven columns fit the content column at 1440px.
+ * The tables are `table-fixed` with set column widths (`<colgroup>`): with automatic layout the
+ * one-line names took the room and Location was squeezed to four or five lines.
+ */
+const CELL = 'px-3 py-4 first:pl-5 last:pr-5';
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -190,8 +196,8 @@ function TabLabel({ label, count }: { label: string; count: number }) {
 
 function CustomerCell({ row }: { row: ReconnectRow }) {
   return (
-    <td className="px-5 py-4">
-      <div className="truncate text-[15px] font-semibold">
+    <td className={CELL}>
+      <div className="text-[15px] font-semibold break-words">
         {row.customerName ?? 'Unknown customer'}
       </div>
       {row.customerReference ? (
@@ -205,15 +211,15 @@ function CustomerCell({ row }: { row: ReconnectRow }) {
 function DeviceCells({ row, back }: { row: ReconnectRow; back: string }) {
   return (
     <>
-      <td className="px-5 py-4 text-[14px]">{row.location ?? '—'}</td>
-      <td className="px-5 py-4">
+      <td className={cn(CELL, 'text-[14px] break-words')}>{row.location ?? '—'}</td>
+      <td className={CELL}>
         {/* The same name as the queue and device page; the model underneath unless it already ends it. */}
-        <div className="truncate text-[14px]">{row.displayName}</div>
+        <div className="text-[14px] break-words">{row.displayName}</div>
         {row.model && !row.displayName.includes(row.model) ? (
-          <div className="truncate text-[13px] text-muted-foreground">{row.model}</div>
+          <div className="truncate text-[13px] text-muted-foreground" title={row.model}>{row.model}</div>
         ) : null}
       </td>
-      <td className="px-5 py-4">
+      <td className={CELL}>
         <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
           <Link href={deviceHref(row.drmsId, 'reconnect', back)} className="font-mono hover:text-brand hover:underline">
             {row.serial ?? row.drmsId}
@@ -221,7 +227,7 @@ function DeviceCells({ row, back }: { row: ReconnectRow; back: string }) {
           {row.serial ? <CopyText text={row.serial} iconOnly /> : null}
         </div>
       </td>
-      <td className="px-5 py-4 text-[14px]">{row.drmsStatus ?? '—'}</td>
+      <td className={cn(CELL, 'text-[14px] break-words')}>{row.drmsStatus ?? '—'}</td>
     </>
   );
 }
@@ -242,7 +248,15 @@ function CommonHeads({ sorting }: { sorting: SortContext }) {
 function SilentTable({ rows, back, sorting }: { rows: ReconnectRow[]; back: string; sorting: SortContext }) {
   return (
     <div className="w-full overflow-x-auto">
-      <table className="w-full min-w-[880px] border-collapse text-left">
+      <table className="w-full min-w-[900px] table-fixed border-collapse text-left">
+        <colgroup>
+          <col className="w-[21%]" />
+          <col className="w-[17%]" />
+          <col className="w-[20%]" />
+          <col className="w-[14%]" />
+          <col className="w-[11%]" />
+          <col className="w-[17%]" />
+        </colgroup>
         <thead>
           <tr className="border-b border-line">
             <CommonHeads sorting={sorting} />
@@ -254,7 +268,7 @@ function SilentTable({ rows, back, sorting }: { rows: ReconnectRow[]; back: stri
             <tr key={row.drmsId} className="border-b border-line align-top last:border-0">
               <CustomerCell row={row} />
               <DeviceCells row={row} back={back} />
-              <td className="px-5 py-4 text-right">
+              <td className={cn(CELL, 'text-right')}>
                 <div className="text-[14px] whitespace-nowrap">
                   {formatDateTime(row.lastContactAt)}
                 </div>
@@ -285,7 +299,16 @@ function UnmonitoredTable({ rows, back, sorting }: { rows: ReconnectRow[]; back:
   const grouped = sorting.state.sort === null;
   return (
     <div className="w-full overflow-x-auto">
-      <table className="w-full min-w-[880px] border-collapse text-left">
+      <table className="w-full min-w-[960px] table-fixed border-collapse text-left">
+        <colgroup>
+          <col className="w-[19%]" />
+          <col className="w-[15%]" />
+          <col className="w-[18%]" />
+          <col className="w-[13%]" />
+          <col className="w-[11%]" />
+          <col className="w-[10%]" />
+          <col className="w-[14%]" />
+        </colgroup>
         <thead>
           <tr className="border-b border-line">
             <CommonHeads sorting={sorting} />
@@ -317,10 +340,10 @@ function UnmonitoredTable({ rows, back, sorting }: { rows: ReconnectRow[]; back:
                 <tr className="border-b border-line align-top last:border-0">
                   <CustomerCell row={row} />
                   <DeviceCells row={row} back={back} />
-                  <td className="px-5 py-4 text-[14px] whitespace-nowrap">
+                  <td className={cn(CELL, 'text-[14px] whitespace-nowrap')}>
                     {formatDate(row.firstConnectedAt)}
                   </td>
-                  <td className="px-5 py-4 text-right text-[14px] whitespace-nowrap">
+                  <td className={cn(CELL, 'text-right text-[14px] whitespace-nowrap')}>
                     {formatDateTime(row.lastAlarmAt)}
                   </td>
                 </tr>

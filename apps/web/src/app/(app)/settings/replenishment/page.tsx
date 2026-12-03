@@ -60,8 +60,11 @@ function changedBy(by: string | null, at: Date): string {
   return by ? `${by}, ${formatDate(at)}` : formatDate(at);
 }
 
-const HEAD = 'px-4 py-2.5 text-[11px] font-medium tracking-wider text-muted-foreground uppercase whitespace-nowrap';
-const CELL = 'px-4 py-3 align-middle text-[13px]';
+// Tighter than the other tables (px-3): fourteen columns have to fit the card at 1440px, or the
+// Reset button is clipped and the customer name is squeezed to four lines.
+const HEAD_WRAP = 'px-3 py-2.5 text-[11px] font-medium tracking-wider text-muted-foreground uppercase first:pl-4 last:pr-4';
+const HEAD = `${HEAD_WRAP} whitespace-nowrap`;
+const CELL = 'px-3 py-3 align-middle text-[13px] first:pl-4 last:pr-4';
 
 /**
  * `/settings/replenishment`, for every signed-in user: the default thresholds and flags, and the
@@ -157,7 +160,7 @@ export default async function ReplenishmentSettingsPage({ searchParams }: PagePr
 
         {customers.length > 0 ? (
           <div className="w-full overflow-x-auto border-t border-line">
-            <table className="w-full min-w-[1040px] border-collapse text-left">
+            <table className="w-full min-w-[980px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-line">
                   <th scope="col" className={HEAD}>Customer</th>
@@ -170,8 +173,8 @@ export default async function ReplenishmentSettingsPage({ searchParams }: PagePr
                       </abbr>
                     </th>
                   ))}
-                  <th scope="col" className={HEAD}>Auto-replenish</th>
-                  <th scope="col" className={HEAD}>Spare black</th>
+                  <th scope="col" className={HEAD_WRAP}>Auto-replenish</th>
+                  <th scope="col" className={HEAD_WRAP}>Spare black</th>
                   <th scope="col" className={HEAD}>Alerts</th>
                   <th scope="col" className={HEAD}>Changed</th>
                   <th scope="col" className={cn(HEAD, 'text-right')}>
@@ -189,7 +192,7 @@ export default async function ReplenishmentSettingsPage({ searchParams }: PagePr
                       id={dialog}
                       className="scroll-mt-6 border-b border-line last:border-b-0 target:bg-brand-soft/40"
                     >
-                      <td className={cn(CELL, 'font-medium')}>
+                      <td className={cn(CELL, 'min-w-[200px] font-medium')}>
                         <Link href={customerHref(row.vantageCustomerId)} className="hover:text-brand hover:underline">
                           {name}
                         </Link>
@@ -206,8 +209,9 @@ export default async function ReplenishmentSettingsPage({ searchParams }: PagePr
                           {row[f.key] === null ? <Inherited /> : onOff(row[f.key]!)}
                         </td>
                       ))}
-                      <td className={cn(CELL, 'whitespace-nowrap text-muted-foreground')}>
-                        {changedBy(row.updatedBy, row.updatedAt)}
+                      <td className={cn(CELL, 'text-muted-foreground')}>
+                        {row.updatedBy ? <span className="block whitespace-nowrap">{row.updatedBy}</span> : null}
+                        <span className="block whitespace-nowrap">{formatDate(row.updatedAt)}</span>
                       </td>
                       <td className={cn(CELL, 'text-right')}>
                         <div className="flex items-center justify-end gap-2">
