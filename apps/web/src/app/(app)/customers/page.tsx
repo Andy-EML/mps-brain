@@ -10,6 +10,7 @@ import {
   parseCustomerSearchParams,
 } from '@/components/customers';
 import { FilterTabs, type FilterTab } from '@/components/filter-tabs';
+import { Breadcrumb } from '@/components/breadcrumb';
 import { PageHeader } from '@/components/page-header';
 import { ListControls } from '@/components/list-controls';
 import { SearchInput } from '@/components/search-input';
@@ -105,6 +106,7 @@ export default async function CustomersPage({ searchParams }: PageProps<'/custom
 
   return (
     <>
+      <Breadcrumb className="mb-3" items={[{ label: 'Fleet overview', href: '/' }, { label: 'Customers' }]} />
       <PageHeader
         title="Customers"
         subtitle={subtitle}

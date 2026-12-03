@@ -15,6 +15,7 @@ import { DeviceTable } from '@/components/device-table';
 import { FilterTabs, type FilterTab } from '@/components/filter-tabs';
 import { HiddenDeviceTable } from '@/components/hidden-device-table';
 import { ListControls } from '@/components/list-controls';
+import { Breadcrumb } from '@/components/breadcrumb';
 import { PageHeader } from '@/components/page-header';
 import { SearchInput } from '@/components/search-input';
 import { TonerLegend } from '@/components/toner-bar';
@@ -114,6 +115,7 @@ export default async function DevicesPage({ searchParams }: PageProps<'/devices'
     const counted = `${formatNumber(hidden.total)} hidden ${pluralise(hidden.total, 'device')}`;
     return (
       <>
+        <Breadcrumb className="mb-3" items={[{ label: 'Fleet overview', href: '/' }, { label: 'Devices' }]} />
         <PageHeader
           title="Devices"
           subtitle={search ? `${counted} matching “${search}”` : counted}
@@ -190,6 +192,7 @@ export default async function DevicesPage({ searchParams }: PageProps<'/devices'
 
   return (
     <>
+      <Breadcrumb className="mb-3" items={[{ label: 'Fleet overview', href: '/' }, { label: 'Devices' }]} />
       <PageHeader
         title="Devices"
         subtitle={subtitle}
