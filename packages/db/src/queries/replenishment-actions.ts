@@ -1,5 +1,5 @@
 import { CONSUMABLE_TYPE, REPLENISH_COLOURS, type ReplenishColour } from '@mps/core';
-import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import { auditLog, deviceLinks, replenishmentOrders, replenishmentProposals, siteStockShelves, vantageSalesOrders } from '../schema';
 
@@ -241,20 +241,30 @@ export async function salesOrderLinkOf(
   orderId: number,
 ): Promise<{ vantageSalesOrderId: number | null; vantageReference: string | null }> {
   const rows = await tx
-    .select({ salesOrderId: replenishmentProposals.vantageSalesOrderId, reference: vantageSalesOrders.reference })
+    .select({
+      salesOrderId: replenishmentProposals.vantageSalesOrderId,
+      reference: vantageSalesOrders.reference,
+      workItemId: replenishmentProposals.vantageWorkItemId,
+      workReference: replenishmentProposals.vantageWorkReference,
+    })
     .from(replenishmentProposals)
     .leftJoin(vantageSalesOrders, eq(vantageSalesOrders.vantageId, replenishmentProposals.vantageSalesOrderId))
     .where(
       and(
         eq(replenishmentProposals.orderId, orderId),
         eq(replenishmentProposals.status, 'ordered'),
-        isNotNull(replenishmentProposals.vantageSalesOrderId),
+        or(isNotNull(replenishmentProposals.vantageSalesOrderId), isNotNull(replenishmentProposals.vantageWorkItemId)),
       ),
     )
     .orderBy(replenishmentProposals.id);
   const refs: string[] = [];
-  for (const r of rows) if (r.reference && !refs.includes(r.reference)) refs.push(r.reference);
-  return { vantageSalesOrderId: rows[0]?.salesOrderId ?? null, vantageReference: refs.length > 0 ? refs.join(', ') : null };
+  // A colour closed by a service call (`order-watch`) is named by the call: "Call 2611-0046".
+  for (const r of rows) {
+    const ref = r.salesOrderId !== null ? r.reference : r.workItemId !== null ? `Call ${r.workReference ?? 'without a reference'}` : null;
+    if (ref && !refs.includes(ref)) refs.push(ref);
+  }
+  const salesOrderId = rows.find((r) => r.salesOrderId !== null)?.salesOrderId ?? null;
+  return { vantageSalesOrderId: salesOrderId, vantageReference: refs.length > 0 ? refs.join(', ') : null };
 }
 
 const MOVED_PROPOSAL = {

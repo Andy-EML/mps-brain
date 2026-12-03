@@ -2,11 +2,13 @@ import { COMPLETED_SUPPRESS_DAYS, REPLENISH_COLOURS, type ReplenishColour } from
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import { replenishmentOrders, replenishmentProposals, vantageSalesOrderLines, vantageSalesOrders } from '../schema';
+import { loadServiceCallTonerLines } from './service-call-toner';
 
 export interface OrderRef {
   reference: string | null;
   orderDate: Date | null;
-  source: 'vantage' | 'mps';
+  /** `service_call`: toner an engineer booked on a call ("Call 2611-0046"), dated the visit day. */
+  source: 'vantage' | 'mps' | 'service_call';
 }
 
 export interface ColourOrderState {
@@ -17,6 +19,11 @@ export interface ColourOrderState {
   lastCompletedReference: string | null;
   /** The newest order of this colour, open or not. */
   last: (OrderRef & { open: boolean }) | null;
+  /**
+   * The newest service call that supplied this colour (`loadServiceCallTonerLines`), dated the visit
+   * day. Absent when there is none. A call is a completed delivery: it also feeds `lastCompletedAt`.
+   */
+  lastServiceCall?: OrderRef;
 }
 
 const emptyState = (): Record<ReplenishColour, ColourOrderState> =>
@@ -35,7 +42,8 @@ function isNewer(a: Date | null, b: Date | null): boolean {
 /**
  * Per Vantage equipment and colour: is an order open, when did one last complete, and what was the
  * last order. Feeds the engine's duplicate suppression and the review queue's context column.
- * Two queries in total, whatever the number of ids.
+ * Toner booked on a service call counts as a completed order dated the visit day (`lastCompletedAt`,
+ * `last`, `lastServiceCall`). A handful of queries in total, whatever the number of ids.
  */
 export async function getOrderStates(
   db: Db,
@@ -80,6 +88,19 @@ export async function getOrderStates(
     }
   }
 
+  // Service calls: completed the day of the visit. On a tie with a sales order the sales order stays `last`.
+  for (const c of await loadServiceCallTonerLines(db, { equipmentIds: vantageEquipmentIds })) {
+    const state = out.get(c.equipmentId)?.[c.colour];
+    if (!state) continue;
+    const ref: OrderRef = { reference: c.reference, orderDate: c.visitDay, source: 'service_call' };
+    if (!state.last || isNewer(ref.orderDate, state.last.orderDate)) state.last = { ...ref, open: false };
+    if (!state.lastServiceCall || isNewer(ref.orderDate, state.lastServiceCall.orderDate)) state.lastServiceCall = ref;
+    if (!state.lastCompletedAt || c.visitDay > state.lastCompletedAt) {
+      state.lastCompletedAt = c.visitDay;
+      state.lastCompletedReference = c.reference;
+    }
+  }
+
   const windowStart = new Date(now.getTime() - COMPLETED_SUPPRESS_DAYS * 86_400_000);
   const ours = await db
     .select({
@@ -90,6 +111,7 @@ export async function getOrderStates(
       submittedAt: replenishmentOrders.submittedAt,
       pulled: vantageSalesOrders.vantageId,
       colour: replenishmentProposals.colour,
+      closedByCall: replenishmentProposals.vantageWorkItemId,
     })
     .from(replenishmentOrders)
     .innerJoin(replenishmentProposals, eq(replenishmentProposals.orderId, replenishmentOrders.id))
@@ -106,6 +128,7 @@ export async function getOrderStates(
 
   for (const o of ours) {
     if (o.pulled !== null) continue; // the Vantage rows above already speak for it
+    if (o.closedByCall !== null) continue; // so does the service call that closed this colour
     if (o.status === 'submitted' && (!o.submittedAt || o.submittedAt < windowStart)) continue;
     const state = out.get(o.equipmentId)?.[o.colour];
     if (!state) continue;

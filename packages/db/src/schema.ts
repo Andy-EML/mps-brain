@@ -920,6 +920,14 @@ export const replenishmentProposals = pgTable(
     vantageSalesOrderId: integer('vantage_sales_order_id'),
     vantageSalesOrderLineId: integer('vantage_sales_order_line_id'),
     /**
+     * The service-call part (Vantage `WorkItem.Id`, status Used) that closed this proposal instead of a
+     * sales-order line: an engineer dropped off or fitted the toner on a call (`order-watch`). Its
+     * call's `Work.Reference` is kept beside it for display. No foreign key: visits are replaced
+     * wholesale on every pull.
+     */
+    vantageWorkItemId: integer('vantage_work_item_id'),
+    vantageWorkReference: text('vantage_work_reference'),
+    /**
      * Set while the proposal is held back because the last cartridge sent for this colour was
      * probably never fitted (`computeHolds`). Null = not held; recomputed on every evaluate run.
      */
@@ -930,6 +938,8 @@ export const replenishmentProposals = pgTable(
   (t) => [
     // A line closes at most one proposal, ever, including across pulls.
     uniqueIndex('replenishment_proposals_so_line_uq').on(t.vantageSalesOrderLineId).where(sql`vantage_sales_order_line_id is not null`),
+    // Likewise a service-call part closes at most one proposal.
+    uniqueIndex('replenishment_proposals_work_item_uq').on(t.vantageWorkItemId).where(sql`vantage_work_item_id is not null`),
     uniqueIndex('replenishment_proposals_live_uq')
       .on(t.drmsEquipmentId, t.colour)
       .where(sql`status in ('pending', 'approved') and shelf_id is null`),
@@ -1047,6 +1057,8 @@ export const cartridgeChanges = pgTable(
     proposalId: integer('proposal_id').references(() => replenishmentProposals.id),
     /** The Vantage order line that covered this change; no FK, lines are replaced wholesale on every pull. */
     coveredLineId: integer('covered_line_id'),
+    /** The service-call toner part (Vantage `WorkItem.Id`) that covered this change instead of an order line. */
+    coveredWorkItemId: integer('covered_work_item_id'),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
   (t) => [uniqueIndex('cartridge_changes_uq').on(t.drmsEquipmentId, t.colour, t.source, t.changedAt)],

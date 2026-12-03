@@ -57,7 +57,10 @@ export interface QueueProposal {
   shelfId: number | null;
   /** The MPS order this proposal went into (approved, ordered, or rejected from one); null before a decision. */
   orderId: number | null;
-  /** The reference of the Vantage sales order that closed this proposal (the watcher matched it); null if none did. */
+  /**
+   * The reference of the Vantage sales order that closed this proposal (the watcher matched it), or of
+   * the service call whose toner closed it ("Call 2611-0046"); null if none did.
+   */
   salesOrderReference: string | null;
   /** The newest order of this colour on the device's current Vantage equipment, open or not. */
   lastOrder: (OrderRef & { open: boolean }) | null;
@@ -141,7 +144,7 @@ function selectProposals(db: Db, where: SQL | undefined) {
       holdDetail: p.holdDetail,
       shelfId: p.shelfId,
       orderId: p.orderId,
-      salesOrderReference: vantageSalesOrders.reference,
+      salesOrderReference: sql<string | null>`coalesce(${vantageSalesOrders.reference}, case when ${p.vantageWorkItemId} is not null then 'Call ' || coalesce(${p.vantageWorkReference}, 'without a reference') end)`,
       changeSource: cartridgeChanges.source,
       changedAt: cartridgeChanges.changedAt,
       changeLowLevel: cartridgeChanges.lowLevel,
@@ -447,8 +450,9 @@ export async function getReplenishmentStats(db: Db, now: Date = new Date()): Pro
     .where(and(eq(p.status, 'pending'), isNotNull(p.holdReason)));
 
   // A submitted order is open until the pulled Vantage order says it completed; one not pulled yet
-  // (no row) is still open.
-  const open = sql`(${o.status} = 'queued' or (${o.status} = 'submitted' and ${vantageSalesOrders.completedDate} is null))`;
+  // (no row) is still open, unless service calls closed every colour on it (the toner is on site).
+  const closedByCalls = sql`(${o.vantageSalesOrderId} is null and exists (select 1 from ${p} where ${p.orderId} = ${o.id} and ${p.status} = 'ordered' and ${p.vantageWorkItemId} is not null) and not exists (select 1 from ${p} where ${p.orderId} = ${o.id} and ${p.status} = 'ordered' and ${p.vantageWorkItemId} is null))`;
+  const open = sql`(${o.status} = 'queued' or (${o.status} = 'submitted' and ${vantageSalesOrders.completedDate} is null and not ${closedByCalls}))`;
   const [orders] = await db
     .select({
       onOrderDevices: sql<number>`count(distinct ${o.drmsEquipmentId}) filter (where ${open})`,

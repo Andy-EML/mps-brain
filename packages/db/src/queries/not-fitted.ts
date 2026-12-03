@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import { counterSnapshots, counterValues, vantageSalesOrderLines, vantageSalesOrders } from '../schema';
 import { londonDayAsUtc } from './order-watch';
+import { callLineId, callOrderId, loadServiceCallTonerLines } from './service-call-toner';
 import { TONER_NAMES } from './shared';
 import { computeColourYield, isStale, loadYieldInputs, meterPointsFor, type DeliveryEvent } from './toner-yield';
 
@@ -87,6 +88,14 @@ export async function computeHolds(db: Db, candidates: HoldCandidate[], now: Dat
         createdAt: parseInstant(r.createdRaw),
       });
       lines.set(key, list);
+    }
+    // Toner an engineer booked on a service call is a delivery too, dated the visit day; its "created"
+    // moment is the visit itself. Merged in date order with the sales-order lines.
+    for (const c of await loadServiceCallTonerLines(db, { equipmentIds })) {
+      const key = `${c.equipmentId}|${c.colour}`;
+      const list = lines.get(key) ?? [];
+      list.push({ orderDate: c.visitDay, salesOrderId: callOrderId(c), lineId: callLineId(c), quantity: c.quantity, reference: c.reference, createdAt: c.visitAt });
+      lines.set(key, list.sort((a, b) => a.orderDate.getTime() - b.orderDate.getTime()));
     }
   }
 

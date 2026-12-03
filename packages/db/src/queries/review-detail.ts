@@ -31,6 +31,8 @@ export interface ReviewOrder {
   reference: string | null;
   orderDate: Date | null;
   open: boolean;
+  /** `service_call`: toner an engineer booked on a call ("Call 2611-0046"); absent for a sales order. */
+  source?: 'sales_order' | 'service_call';
   /** Every line on the order, in Vantage's order, returned lines left out. */
   lines: ReviewOrderLine[];
 }
@@ -163,6 +165,7 @@ export async function getReviewDeviceDetail(db: Db, drmsId: string, now: Date = 
     reference: o.reference,
     orderDate: o.orderDate,
     open: o.open,
+    ...(o.source === 'service_call' && { source: 'service_call' as const }),
     lines: o.lines.filter((l) => l.returnedDate === null).map(reviewLine),
   }));
 

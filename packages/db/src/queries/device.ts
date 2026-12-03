@@ -13,6 +13,7 @@ import {
   vantageSalesOrders,
 } from '../schema';
 import { selfManagedSourceSql } from './customer-flags';
+import { callOrderRows, loadServiceCallTonerLines } from './service-call-toner';
 import { deviceRowNames, type DeviceRow } from './devices';
 import { counterPivotSubquery, drmsEquipmentName, effectiveToner, lastAlarmSubquery, offlineCutoff, toNumberOrNull } from './shared';
 
@@ -286,6 +287,11 @@ export interface DeviceOrderRow {
   createdByMps: boolean;
   /** Derived: Vantage has no status field, `completedDate is null` is the open flag. */
   open: boolean;
+  /**
+   * `service_call`: toner an engineer booked on a call, shown as an order (`callOrderRows`): reference
+   * "Call 2611-0046", type "Service call", negated ids. Absent for a Vantage sales order.
+   */
+  source?: 'sales_order' | 'service_call';
   lines: DeviceOrderLineRow[];
 }
 
@@ -315,7 +321,8 @@ const COLOUR_SCAN_LIMIT = 200;
 
 /**
  * A device's Vantage sales orders, newest first, each with its lines, plus the last non-returned
- * line per colour.
+ * line per colour. Toner booked on service calls is listed among them (`callOrderRows`) and counts
+ * for the per-colour summary; on the same day a sales order sorts first.
  *
  * Both link paths exist in Vantage: the order header can name the equipment, or only a line can.
  * Soft-deleted orders are excluded, like every other `vantage_*` read.
@@ -361,9 +368,10 @@ export async function listDeviceOrders(
     OrderColour,
     DeviceOrderColourSummary | null
   >;
-  if (headers.length === 0) return { orders: [], lastByColour: empty };
+  const calls: DeviceOrderRow[] = callOrderRows(await loadServiceCallTonerLines(db, { equipmentIds: [vantageEquipmentId] }));
+  if (headers.length === 0 && calls.length === 0) return { orders: [], lastByColour: empty };
 
-  const lineRows = await db
+  const lineRows = headers.length === 0 ? [] : await db
     .select({
       vantageId: vantageSalesOrderLines.vantageId,
       salesOrderId: vantageSalesOrderLines.salesOrderId,
@@ -394,11 +402,14 @@ export async function listDeviceOrders(
     linesByOrder.set(salesOrderId, list);
   }
 
-  const scanned: DeviceOrderRow[] = headers.map((h) => ({
-    ...h,
-    open: h.completedDate === null,
-    lines: linesByOrder.get(h.vantageId) ?? [],
-  }));
+  const scanned: DeviceOrderRow[] = mergeByDate(
+    headers.map((h) => ({
+      ...h,
+      open: h.completedDate === null,
+      lines: linesByOrder.get(h.vantageId) ?? [],
+    })),
+    calls,
+  );
 
   const lastByColour = { ...empty };
   // `scanned` is already newest first, so the first line of a colour we meet is the latest one.
@@ -418,4 +429,26 @@ export async function listDeviceOrders(
   }
 
   return { orders: scanned.slice(0, limit), lastByColour };
+}
+
+/**
+ * Sales orders (newest first, as queried) and service calls (newest first) as one list, newest first;
+ * on the same day the sales order comes first. A null order date sorts with the sales orders' own order.
+ */
+export function mergeByDate<T extends { orderDate: Date | null }>(orders: T[], calls: T[]): T[] {
+  const out: T[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < orders.length || j < calls.length) {
+    const o = orders[i];
+    const c = calls[j];
+    if (c === undefined || (o !== undefined && (o.orderDate === null || c.orderDate === null || o.orderDate.getTime() >= c.orderDate.getTime()))) {
+      out.push(o!);
+      i++;
+    } else {
+      out.push(c);
+      j++;
+    }
+  }
+  return out;
 }

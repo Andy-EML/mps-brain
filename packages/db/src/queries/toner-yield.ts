@@ -2,6 +2,7 @@ import { REPLENISH_COLOURS, dedupeDeliveries, deliveryColour, deliveryFitDates, 
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import { compareBy, deliveryAlarmSql, type SortSpec, type SortValue } from './shared';
+import { callLineId, callOrderId, loadServiceCallTonerLines } from './service-call-toner';
 import {
   cartridgeFamilies,
   cartridgeFamilyModels,
@@ -86,6 +87,11 @@ export interface DeliveryEvent {
    * null = no Delivery seen, the order date stands.
    */
   fitDate?: Date | null;
+  /**
+   * How people see where it came from, set for a service call ("Call 2611-0046"); a sales order is
+   * looked up by `salesOrderId`. A call uses the negated work unit / work item ids (`service-call-toner`).
+   */
+  reference?: string | null;
 }
 
 export interface CartridgeInterval {
@@ -97,6 +103,8 @@ export interface CartridgeInterval {
   lineId: number;
   /** Every line merged into this delivery (same colour, same order date). */
   lineIds: number[];
+  /** The first event's `reference` (a service call's label); absent for a sales order. */
+  reference?: string | null;
   quantity: number;
   /** Meter pages from this delivery to the next one; null for the newest or when not measurable. */
   pagesDone: number | null;
@@ -258,7 +266,15 @@ export function buildCartridges(events: DeliveryEvent[], points: YieldMeterPoint
       last.lineIds.push(e.lineId);
       if (e.fitDate && (last.anchor.getTime() === last.orderDate.getTime() || e.fitDate < last.anchor)) last.anchor = e.fitDate;
     } else {
-      groups.push({ orderDate: e.orderDate, anchor: e.fitDate ?? e.orderDate, salesOrderId: e.salesOrderId, lineId: e.lineId, lineIds: [e.lineId], quantity: qty(e.quantity) });
+      groups.push({
+        orderDate: e.orderDate,
+        anchor: e.fitDate ?? e.orderDate,
+        salesOrderId: e.salesOrderId,
+        lineId: e.lineId,
+        lineIds: [e.lineId],
+        quantity: qty(e.quantity),
+        ...(e.reference != null && { reference: e.reference }),
+      });
     }
   }
   return groups.map((g, i) => {
@@ -490,6 +506,14 @@ export async function loadYieldInputs(db: Db, drmsIds: string[] | null, opts: { 
       list.push({ orderDate: l.orderDate, salesOrderId: l.salesOrderId, lineId: l.lineId, quantity: q !== null && Number.isFinite(q) ? q : null });
       dev.events.set(l.colour, list);
     }
+    // Toner an engineer booked on a service call is a delivery too, dated the visit day.
+    for (const c of await loadServiceCallTonerLines(db, { equipmentIds: [...byVantage.keys()] })) {
+      const dev = byVantage.get(c.equipmentId);
+      if (!dev) continue;
+      const list = dev.events.get(c.colour) ?? [];
+      list.push({ orderDate: c.visitDay, salesOrderId: callOrderId(c), lineId: callLineId(c), quantity: c.quantity, reference: c.reference });
+      dev.events.set(c.colour, list.sort((a, b) => a.orderDate.getTime() - b.orderDate.getTime()));
+    }
   }
 
   // Toner Delivery alarms (any DRMS status) say a cartridge was fitted: they give each order its fit date.
@@ -653,7 +677,7 @@ export async function getYieldCheckForProposals(db: Db, proposalIds: number[], n
   if (proposalIds.length === 0) return out;
   const p = replenishmentProposals;
   const props = await db
-    .select({ id: p.id, drmsEquipmentId: p.drmsEquipmentId, colour: p.colour, lineId: p.vantageSalesOrderLineId })
+    .select({ id: p.id, drmsEquipmentId: p.drmsEquipmentId, colour: p.colour, lineId: p.vantageSalesOrderLineId, workItemId: p.vantageWorkItemId })
     .from(p)
     .where(inArray(p.id, proposalIds));
   const devices = await loadYieldInputs(db, [...new Set(props.map((r) => r.drmsEquipmentId))]);
@@ -664,7 +688,9 @@ export async function getYieldCheckForProposals(db: Db, proposalIds: number[], n
     const c = computeColourYield({
       colour: r.colour,
       ratedYield: input.rated[r.colour],
-      events: (input.events.get(r.colour) ?? []).filter((e) => r.lineId === null || e.lineId !== r.lineId),
+      events: (input.events.get(r.colour) ?? []).filter(
+        (e) => (r.lineId === null || e.lineId !== r.lineId) && (r.workItemId === null || e.lineId !== callLineId({ workItemId: r.workItemId })),
+      ),
       points: meterPointsFor(r.colour, input.isColour, input.snapshots),
       stale,
     });

@@ -3,6 +3,7 @@ import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import { auditLog, replenishmentOrders, replenishmentProposals, vantageSalesOrderLines, vantageSalesOrders } from '../schema';
 import { adjustShelfUsed, salesOrderLinkOf, type ShelfAdjust } from './replenishment-actions';
+import { callLineId, loadServiceCallTonerLines } from './service-call-toner';
 import { shelfDevicesSubquery } from './site-stock';
 
 /**
@@ -17,6 +18,10 @@ import { shelfDevicesSubquery } from './site-stock';
  *    {@link matchSalesOrders}); an order whose proposals are all closed becomes `submitted`.
  * 3. **Pending site-stock top-ups** are withdrawn by a matching line, as the device loop does for
  *    ordinary pending proposals.
+ *
+ * Steps 2 and 3 also take toner an engineer booked on a **service call** (`loadServiceCallTonerLines`)
+ * as a line, dated the visit day, under exactly the same rules. The proposal records the call's part
+ * (`vantage_work_item_id`, unique like a sales-order line) and reference instead of a sales order.
  */
 
 /**
@@ -49,13 +54,24 @@ export interface OrderWatchResult {
 }
 
 interface Candidate {
+  /** A sales-order line id, or a service call's negated work item id (`callLineId`): one id space for `claimed`. */
   lineId: number;
   colour: string;
   quantity: string | null;
-  salesOrderId: number;
+  /** Null for a service call. */
+  salesOrderId: number | null;
   reference: string | null;
   orderDate: Date;
   equipmentId: number | null;
+  /** Set for a service call: its part and `Work.Reference`. */
+  call?: { workItemId: number; workReference: string | null };
+}
+
+/** The columns that record what closed a proposal: a sales-order line, or a service call's part. */
+function closedBy(hit: Candidate) {
+  return hit.call
+    ? { vantageWorkItemId: hit.call.workItemId, vantageWorkReference: hit.call.workReference }
+    : { vantageSalesOrderId: hit.salesOrderId, vantageSalesOrderLineId: hit.lineId };
 }
 
 /** "approved 2, Vantage 1" when the quantities differ, else null. Colour is what counts; this only informs. */
@@ -75,6 +91,8 @@ function quantityNote(approved: number, vantage: string | null): string | null {
  * - a site-stock top-up (`shelf_id` set) matches a line on any device currently on its shelf (and the
  *   order's own device), since the order may go on another machine at the site;
  * - several candidates: the oldest sales order, ties by lowest line id;
+ * - a service-call toner part is a candidate line dated its visit day (no slack beyond the same
+ *   threshold); on the same day a sales-order line is picked before a call;
  * - a line closes at most one proposal, ever (`vantage_sales_order_line_id` is unique), so one sales
  *   order with a black and a cyan line can close a queued black order and a queued cyan one;
  * - a different quantity still closes it, with a short note;
@@ -96,16 +114,19 @@ export async function matchSalesOrders(db: Db, now: Date = new Date()): Promise<
     const result: OrderWatchResult = { linked: 0, matched: 0, completed: 0, topUpsSuperseded: 0 };
     const details = {
       linked: [] as { orderId: number; salesOrderId: number; proposalIds: number[] }[],
-      matched: [] as { proposalId: number; orderId: number; salesOrderId: number; lineId: number }[],
+      matched: [] as { proposalId: number; orderId: number; salesOrderId: number | null; lineId: number; workItemId?: number; call?: string | null }[],
       completedOrders: [] as number[],
-      supersededTopUps: [] as { proposalId: number; salesOrderId: number; lineId: number; shelfId: number; colour: ReplenishColour; quantity: number }[],
+      supersededTopUps: [] as { proposalId: number; salesOrderId: number | null; lineId: number; shelfId: number; colour: ReplenishColour; quantity: number; workItemId?: number; call?: string | null }[],
     };
     const touchedOrders = new Set<number>();
 
-    // Every line already spoken for, kept up to date through the run.
+    // Every line already spoken for, kept up to date through the run (service-call parts as `callLineId`).
     const claimed = new Set(
       (await tx.select({ id: p.vantageSalesOrderLineId }).from(p).where(isNotNull(p.vantageSalesOrderLineId))).map((r) => r.id!),
     );
+    for (const r of await tx.select({ id: p.vantageWorkItemId }).from(p).where(isNotNull(p.vantageWorkItemId))) {
+      claimed.add(callLineId({ workItemId: r.id! }));
+    }
 
     // ---- 1. Typed references ---------------------------------------------------------------
     const unlinked = await tx
@@ -216,10 +237,28 @@ export async function matchSalesOrders(db: Db, now: Date = new Date()): Promise<
             sql`${vantageSalesOrders.orderDate} >= ${floor}`,
           ),
         );
-      // Oldest sales order first, then lowest line id: the first candidate in this list wins.
-      const candidates: Candidate[] = found
-        .map((f) => ({ ...f, orderDate: f.orderDate!, equipmentId: f.equipmentId === null ? null : Number(f.equipmentId) }) as Candidate)
-        .sort((a, b) => a.orderDate.getTime() - b.orderDate.getTime() || a.lineId - b.lineId);
+      const calls = await loadServiceCallTonerLines(tx as unknown as Db, { since: floor });
+      // Oldest first, a sales order before a service call on the same day, then lowest id: the first candidate in this list wins.
+      const candidates: Candidate[] = [
+        ...found.map((f) => ({ ...f, orderDate: f.orderDate!, equipmentId: f.equipmentId === null ? null : Number(f.equipmentId) }) as Candidate),
+        ...calls.map(
+          (c): Candidate => ({
+            lineId: callLineId(c),
+            colour: c.colour,
+            quantity: c.quantity === null ? null : String(c.quantity),
+            salesOrderId: null,
+            reference: c.reference,
+            orderDate: c.visitDay,
+            equipmentId: c.equipmentId,
+            call: { workItemId: c.workItemId, workReference: c.workReference },
+          }),
+        ),
+      ].sort(
+        (a, b) =>
+          a.orderDate.getTime() - b.orderDate.getTime() ||
+          Number(a.call !== undefined) - Number(b.call !== undefined) ||
+          Math.abs(a.lineId) - Math.abs(b.lineId),
+      );
 
       const shelfIds = [...new Set([...approved, ...pending].map((x) => x.shelfId).filter((id): id is number => id !== null))];
       const shelfEquipment = new Map<number, Set<number>>();
@@ -243,15 +282,14 @@ export async function matchSalesOrders(db: Db, now: Date = new Date()): Promise<
           .update(p)
           .set({
             status: 'ordered',
-            vantageSalesOrderId: hit.salesOrderId,
-            vantageSalesOrderLineId: hit.lineId,
+            ...closedBy(hit),
             ...(extra && { note: a.note ? `${a.note}; ${extra}` : extra }),
           })
           .where(and(eq(p.id, a.id), eq(p.status, 'approved')))
           .returning({ id: p.id });
         if (done.length === 0) continue; // decided by hand since we read it
         claimed.add(hit.lineId);
-        details.matched.push({ proposalId: a.id, orderId: a.orderId!, salesOrderId: hit.salesOrderId, lineId: hit.lineId });
+        details.matched.push({ proposalId: a.id, orderId: a.orderId!, salesOrderId: hit.salesOrderId, lineId: hit.lineId, ...(hit.call && { workItemId: hit.call.workItemId, call: hit.reference }) });
         touchedOrders.add(a.orderId!);
         result.matched++;
       }
@@ -285,16 +323,15 @@ export async function matchSalesOrders(db: Db, now: Date = new Date()): Promise<
           .set({
             status: 'superseded',
             decidedAt: now,
-            note: `ordered in Vantage (${hit.reference ?? 'no reference'})`,
-            vantageSalesOrderId: hit.salesOrderId,
-            vantageSalesOrderLineId: hit.lineId,
+            note: hit.call ? `supplied on service call (${hit.reference})` : `ordered in Vantage (${hit.reference ?? 'no reference'})`,
+            ...closedBy(hit),
           })
           .where(and(eq(p.id, q.id), eq(p.status, 'pending')))
           .returning({ id: p.id });
         if (done.length === 0) continue;
         claimed.add(hit.lineId);
         shelfAdjust.push({ shelfId: q.shelfId!, colour: q.colour, by: q.quantity });
-        details.supersededTopUps.push({ proposalId: q.id, salesOrderId: hit.salesOrderId, lineId: hit.lineId, shelfId: q.shelfId!, colour: q.colour, quantity: q.quantity });
+        details.supersededTopUps.push({ proposalId: q.id, salesOrderId: hit.salesOrderId, lineId: hit.lineId, shelfId: q.shelfId!, colour: q.colour, quantity: q.quantity, ...(hit.call && { workItemId: hit.call.workItemId, call: hit.reference }) });
         result.topUpsSuperseded++;
       }
       await adjustShelfUsed(tx, shelfAdjust, -1);

@@ -12,7 +12,7 @@ import {
   vantageSalesOrders,
 } from '../schema';
 import { getSelfManaged, headOfficeIdSql, selfManagedSourceSql, type SelfManagedInfo, type SelfManagedSource } from './customer-flags';
-import type { DeviceOrderLineRow, DeviceOrderRow } from './device';
+import { mergeByDate, type DeviceOrderLineRow, type DeviceOrderRow } from './device';
 import { loadDealerResolver, loadSiteDealerFlags, type OtherDealerInfo } from './other-dealer';
 import {
   deviceListConditions,
@@ -26,6 +26,7 @@ import {
   type RawDeviceRow,
 } from './devices';
 import { compareBy, customerTownSql, drmsEquipmentName, lastAlarmSubquery, notHiddenDevice, toNumberOrNull, type SortSpec, type SortValue } from './shared';
+import { callOrderRows, loadServiceCallTonerLines } from './service-call-toner';
 import { listShelfSummariesByIds, type ShelfSummary } from './site-stock';
 
 export interface VantageCustomerMatch {
@@ -370,7 +371,8 @@ export interface CustomerOrder extends DeviceOrderRow {
 /**
  * Toner sales orders (at least one line classified to a colour) for the equipment of these
  * customers, dated on or after `since`, newest first. An order links by its header's equipment or
- * by a line's, as on the device page; soft-deleted orders are excluded.
+ * by a line's, as on the device page; soft-deleted orders are excluded. Toner booked on service
+ * calls to those machines is listed too (`callOrderRows`, type "Service call").
  */
 export async function listCustomerOrders(db: Db, customerIds: number[], since: Date): Promise<CustomerOrder[]> {
   if (customerIds.length === 0) return [];
@@ -408,9 +410,11 @@ export async function listCustomerOrders(db: Db, customerIds: number[], since: D
       ),
     )
     .orderBy(sql`${vantageSalesOrders.orderDate} desc`, sql`${vantageSalesOrders.vantageId} desc`);
-  if (headers.length === 0) return [];
+  const customerEquipment = (await equipmentIds).map((r) => r.id);
+  const calls = callOrderRows(await loadServiceCallTonerLines(db, { equipmentIds: customerEquipment, since }));
+  if (headers.length === 0 && calls.length === 0) return [];
 
-  const lineRows = await db
+  const lineRows = headers.length === 0 ? [] : await db
     .select({
       vantageId: vantageSalesOrderLines.vantageId,
       salesOrderId: vantageSalesOrderLines.salesOrderId,
@@ -435,12 +439,13 @@ export async function listCustomerOrders(db: Db, customerIds: number[], since: D
   }
 
   // The machine each order is for: the header's equipment, else the first line that names one.
-  const orderEquipment = new Map<number, number | null>(
-    headers.map((h) => [
+  const orderEquipment = new Map<number, number | null>([
+    ...headers.map((h): [number, number | null] => [
       h.vantageId,
       h.vantageEquipmentId ?? (linesByOrder.get(h.vantageId) ?? []).find((l) => l.vantageEquipmentId !== null)?.vantageEquipmentId ?? null,
     ]),
-  );
+    ...calls.map((c): [number, number | null] => [c.vantageId, c.vantageEquipmentId]),
+  ]);
   const wanted = [...new Set([...orderEquipment.values()].filter((x): x is number => x !== null))];
   const machines = wanted.length
     ? await db
@@ -462,7 +467,21 @@ export async function listCustomerOrders(db: Db, customerIds: number[], since: D
     : [];
   const machineById = new Map(machines.map((m) => [m.vantageEquipmentId, m]));
 
-  return headers.map((h) => {
+  const rows: DeviceOrderRow[] = mergeByDate<DeviceOrderRow>(
+    headers.map((h) => ({
+      vantageId: h.vantageId,
+      reference: h.reference,
+      orderDate: h.orderDate,
+      completedDate: h.completedDate,
+      isOnHold: h.isOnHold,
+      typeName: h.typeName,
+      createdByMps: h.createdByMps,
+      open: h.completedDate === null,
+      lines: linesByOrder.get(h.vantageId) ?? [],
+    })),
+    calls,
+  );
+  return rows.map((h) => {
     const m = machineById.get(orderEquipment.get(h.vantageId) ?? -1);
     const deviceName = !m
       ? null
@@ -477,15 +496,7 @@ export async function listCustomerOrders(db: Db, customerIds: number[], since: D
           }).displayName
         : (m.description ?? m.vantageSerial ?? null);
     return {
-      vantageId: h.vantageId,
-      reference: h.reference,
-      orderDate: h.orderDate,
-      completedDate: h.completedDate,
-      isOnHold: h.isOnHold,
-      typeName: h.typeName,
-      createdByMps: h.createdByMps,
-      open: h.completedDate === null,
-      lines: linesByOrder.get(h.vantageId) ?? [],
+      ...h,
       deviceName,
       drmsId: m?.drmsId ?? null,
     };
