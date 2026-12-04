@@ -21,6 +21,7 @@ export * from './issue-actions';
 export * from './issues';
 export * from './order-state';
 export * from './service-call-toner';
+export * from './service-calls';
 export * from './meter-history';
 export * from './order-watch';
 export * from './delivery-close';

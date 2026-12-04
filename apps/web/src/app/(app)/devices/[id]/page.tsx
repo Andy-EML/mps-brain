@@ -22,6 +22,7 @@ import {
   listDeviceAlarms,
   listDeviceOrders,
   listDeviceReplenishment,
+  listServiceCalls,
   listShelfForDevice,
   listShelfSummariesByIds,
   previewSelfManaged,
@@ -46,6 +47,7 @@ import { PartsPanel } from '@/components/parts-panel';
 import { PmCard } from '@/components/pm-card';
 import { ProfitabilityCard } from '@/components/profitability-card';
 import { replenishmentErrorMessage } from '@/components/replenishment';
+import { ServiceCallsCard } from '@/components/service-calls-card';
 import { SelfManagedBadge } from '@/components/self-managed-badge';
 import { SelfManagedSwitch } from '@/components/self-managed-switch';
 import { ReplenishmentCard } from '@/components/replenishment-card';
@@ -246,7 +248,7 @@ export default async function DeviceDetailPage({ params, searchParams }: PagePro
   // Preventive maintenance hangs off the Vantage equipment too; an unlinked device has none.
   // Wear parts: DRMS parts alarms + parts fitted on Vantage visits (the 2026-11-26 parts-status plan).
   const customerId = detail.device.vantageCustomerId;
-  const [tonerYield, yieldCheckMap, pm, pmSettings, dealerControl, parts, contact, selfManagedInfo, selfManagedPreview] = await Promise.all([
+  const [tonerYield, yieldCheckMap, pm, pmSettings, dealerControl, parts, contact, selfManagedInfo, selfManagedPreview, serviceCalls] = await Promise.all([
     getDeviceYield(db, id),
     getYieldCheckForProposals(
       db,
@@ -270,6 +272,8 @@ export default async function DeviceDetailPage({ params, searchParams }: PagePro
     // The Self-managed switch in the header: the device's customer (site), as on the customer page.
     customerId == null ? Promise.resolve(null) : getSelfManaged(db, customerId),
     customerId == null ? Promise.resolve(null) : previewSelfManaged(db, customerId),
+    // The machine's last Vantage service calls; an unlinked device gets no card (as Profitability).
+    vantageEquipmentId == null ? Promise.resolve(null) : listServiceCalls(db, vantageEquipmentId),
   ]);
   const yieldChecks: YieldChecks = Object.fromEntries(yieldCheckMap);
   const orderRefs: Record<number, string | null> = Object.fromEntries(orders.orders.map((o) => [o.vantageId, o.reference]));
@@ -556,6 +560,8 @@ export default async function DeviceDetailPage({ params, searchParams }: PagePro
             qualifyingMinutes={pmSettings.qualifyingMinutes}
             timeCapMonths={pmSettings.timeCapMonths}
           />
+
+          {serviceCalls ? <ServiceCallsCard calls={serviceCalls} /> : null}
 
           {/* Invoice lines hang off the Vantage equipment: an unlinked device gets no card at all. Keyed so
               moving to another device starts fresh rather than showing this one's figures dimmed. */}

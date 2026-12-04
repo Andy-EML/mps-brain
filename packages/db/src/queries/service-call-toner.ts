@@ -100,7 +100,7 @@ export async function loadServiceCallTonerLines(
     if (Number.isNaN(at.getTime())) continue;
     const visitDay = londonDayAsUtc(at);
     if (sinceDay !== null && visitDay.getTime() < sinceDay) continue;
-    for (const it of usedParts(r.items)) {
+    for (const it of usedWorkItems(r.items)) {
       const { colour, source } = classifyWorkItem(
         { description: it.description, partNumber: it.partNumber },
         { deviceIsColour: isColour.get(equipmentId) ?? null },
@@ -129,8 +129,11 @@ export async function loadServiceCallTonerLines(
 
 const isReplenishColour = (c: string): c is ReplenishColour => (REPLENISH_COLOURS as readonly string[]).includes(c);
 
-/** The parts on one unit with status Used and a numeric id (the raw `WorkItems` array). */
-function usedParts(raw: unknown): { id: number; partNumber: string | null; description: string; quantity: number | null }[] {
+/**
+ * The parts on one unit with status Used and a numeric id (the raw `WorkItems` array). Also read by
+ * the device page's *Service calls* card (`listServiceCalls`).
+ */
+export function usedWorkItems(raw: unknown): { id: number; partNumber: string | null; description: string; quantity: number | null }[] {
   const list = typeof raw === 'string' ? (JSON.parse(raw) as unknown) : raw;
   if (!Array.isArray(list)) return [];
   const out: { id: number; partNumber: string | null; description: string; quantity: number | null }[] = [];
