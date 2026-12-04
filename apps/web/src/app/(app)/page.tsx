@@ -3,12 +3,12 @@ import {
   DEVICE_SORT_KEYS,
   getCollectionStatus,
   getConsumableWarnings,
-  getCustomerCount,
   getFleetSummary,
   getIssueCounts,
   getReconnectCounts,
   getReplenishmentStats,
   getTonerHealth,
+  listCustomers,
   listDeviceFilterOptions,
   listDevices,
 } from '@mps/db/queries';
@@ -59,7 +59,7 @@ export default async function FleetOverviewPage({ searchParams }: PageProps<'/'>
   const [summary, health, customers, issueCounts, preview, warnings, collection, replenishment, reconnect, options] = await Promise.all([
     getFleetSummary(db),
     getTonerHealth(db),
-    getCustomerCount(db),
+    listCustomers(db, { limit: 1 }).then((r) => r.counts['with-machines']),
     getIssueCounts(db, { status: 'open' }),
     listDevices(db, { ...filters, limit: PREVIEW_ROWS, sort: sortSpec(state) }),
     getConsumableWarnings(db),
