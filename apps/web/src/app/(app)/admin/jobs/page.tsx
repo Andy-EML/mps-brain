@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getAppStateValue, listQueueSchedules, listSyncRuns } from '@mps/db/queries';
 import { AdminNav } from '@/components/admin-nav';
 import { JOB_CARDS, RUN_ALL_QUEUES, apiName, scheduleLabel, tokenExpiry } from '@/components/admin-jobs';
+import { Breadcrumb } from '@/components/breadcrumb';
 import { JobRunTable } from '@/components/job-run-table';
 import { JobTriggerButton, RunAllJobsButton } from '@/components/job-trigger-button';
 import { PageHeader } from '@/components/page-header';
@@ -35,6 +36,8 @@ export default async function AdminJobsPage() {
 
   return (
     <>
+      <Breadcrumb className="mb-3" items={[{ label: 'Fleet overview', href: '/' }, { label: 'Admin', href: '/admin' }, { label: 'Jobs' }]} />
+
       <PageHeader
         title="Jobs"
         subtitle={

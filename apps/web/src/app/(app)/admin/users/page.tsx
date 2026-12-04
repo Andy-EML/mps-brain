@@ -1,6 +1,7 @@
 import { listUsers, type AdminErrorCode } from '@mps/db/queries';
 import { AddUserDialog } from '@/components/add-user-dialog';
 import { AdminNav } from '@/components/admin-nav';
+import { Breadcrumb } from '@/components/breadcrumb';
 import { PageHeader } from '@/components/page-header';
 import { UserTable } from '@/components/user-table';
 import { requireAdmin } from '@/lib/auth';
@@ -39,6 +40,8 @@ export default async function AdminUsersPage({ searchParams }: PageProps<'/admin
 
   return (
     <>
+      <Breadcrumb className="mb-3" items={[{ label: 'Fleet overview', href: '/' }, { label: 'Admin', href: '/admin' }, { label: 'Users' }]} />
+
       <PageHeader
         title="Users"
         subtitle={`${formatNumber(rows.length)} ${pluralise(rows.length, 'account')} · ${formatNumber(

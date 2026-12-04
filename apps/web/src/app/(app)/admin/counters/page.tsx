@@ -1,6 +1,7 @@
 import { Wand2 } from 'lucide-react';
 import { listCounterNames } from '@mps/db/queries';
 import { AdminNav } from '@/components/admin-nav';
+import { Breadcrumb } from '@/components/breadcrumb';
 import { CounterNameTable } from '@/components/counter-name-table';
 import { FilterTabs, type FilterTab } from '@/components/filter-tabs';
 import { PageHeader } from '@/components/page-header';
@@ -59,6 +60,8 @@ export default async function AdminCountersPage({ searchParams }: PageProps<'/ad
 
   return (
     <>
+      <Breadcrumb className="mb-3" items={[{ label: 'Fleet overview', href: '/' }, { label: 'Admin', href: '/admin' }, { label: 'Counter names' }]} />
+
       <PageHeader
         title="Counter names"
         subtitle={`${formatNumber(all.length)} ${pluralise(all.length, 'name')} reported by the fleet · ${formatNumber(

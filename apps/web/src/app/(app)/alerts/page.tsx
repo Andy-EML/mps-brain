@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ALERT_SORT_KEYS, countAlerts, getCollectionStatus, listAlertsPage, type AlertStatus } from '@mps/db/queries';
 import { AlertTable } from '@/components/alert-table';
+import { Breadcrumb } from '@/components/breadcrumb';
 import { CollectionOutageBanner } from '@/components/collection-outage-banner';
 import { FilterTabs, type FilterTab } from '@/components/filter-tabs';
 import { ListControls } from '@/components/list-controls';
@@ -91,6 +92,8 @@ export default async function AlertsPage({ searchParams }: PageProps<'/alerts'>)
     <>
       {/* Above the tabs on purpose: during an outage the Open tab is expected to stay empty, and
           that only makes sense once you have read why. */}
+      <Breadcrumb className="mb-3" items={[{ label: 'Fleet overview', href: '/' }, { label: 'Alerts' }]} />
+
       <CollectionOutageBanner status={collection} />
 
       <PageHeader

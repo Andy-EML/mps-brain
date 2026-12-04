@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { getAppStateValue, listCounterNames, listSyncRuns, listUsers } from '@mps/db/queries';
 import { AdminNav } from '@/components/admin-nav';
 import { tokenExpiry } from '@/components/admin-jobs';
+import { Breadcrumb } from '@/components/breadcrumb';
 import { PageHeader } from '@/components/page-header';
 import { ToneBadge } from '@/components/tone-badge';
 import { requireAdmin } from '@/lib/auth';
@@ -52,6 +53,8 @@ export default async function AdminPage() {
 
   return (
     <>
+      <Breadcrumb className="mb-3" items={[{ label: 'Fleet overview', href: '/' }, { label: 'Admin' }]} />
+
       <PageHeader title="Admin" subtitle={`Signed in as ${admin.username ?? 'an admin'}`} />
 
       <AdminNav current="overview" />

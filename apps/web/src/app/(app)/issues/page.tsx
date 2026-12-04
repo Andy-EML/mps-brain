@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ISSUE_SORT_KEYS, listIssues } from '@mps/db/queries';
+import { Breadcrumb } from '@/components/breadcrumb';
 import { FilterTabs, type FilterTab } from '@/components/filter-tabs';
 import { IssueTable } from '@/components/issue-table';
 import { issueTabs, NOISY_TYPE } from '@/components/issue-queue';
@@ -94,6 +95,8 @@ export default async function IssuesPage({ searchParams }: PageProps<'/issues'>)
 
   return (
     <>
+      <Breadcrumb className="mb-3" items={[{ label: 'Fleet overview', href: '/' }, { label: 'Link issues' }]} />
+
       <PageHeader
         title="Link issues"
         subtitle={subtitle}
