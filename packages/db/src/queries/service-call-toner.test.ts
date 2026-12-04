@@ -287,7 +287,7 @@ describe('service-call toner', () => {
       const events = (await loadYieldInputs(t.db, ['col'])).get('col')!.events.get('magenta')!;
       expect(events.map((e) => [e.orderDate, e.salesOrderId, e.lineId, e.reference ?? null])).toEqual([
         [day('2026-06-22'), 7, 70, null],
-        [day('2026-11-10'), -10_001, -magenta, 'Call 2611-0046'],
+        [day('2026-11-10'), -10_001, -magenta!, 'Call 2611-0046'],
       ]);
     });
   });
