@@ -28,6 +28,7 @@ export * from './delivery-close';
 export * from './pm-due';
 export * from './pm-actions';
 export * from './pm-map';
+export * from './pm-part-dismissals';
 export * from './pm-parts';
 export * from './pm-plan';
 export * from './pm-planner';

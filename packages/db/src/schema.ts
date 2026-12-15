@@ -700,6 +700,34 @@ export const pmPlan = pgTable(
   ],
 );
 
+/**
+ * A person's "ignore this part on this machine" for a parts-life alarm on the PM list. App only;
+ * nothing is written to Vantage. One open row per machine, part and colour; a fit of that part ends it.
+ */
+export const pmPartDismissals = pgTable(
+  'pm_part_dismissals',
+  {
+    id: serial('id').primaryKey(),
+    vantageEquipmentId: integer('vantage_equipment_id').notNull(),
+    /** A `PartKind` from `@mps/core`. */
+    part: text('part').notNull(),
+    /** `K` | `C` | `M` | `Y`, or '' for a one-per-machine part (not null, so the unique index holds). */
+    colour: text('colour').notNull().default(''),
+    note: text('note'),
+    createdBy: integer('created_by').references(() => users.id),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    clearedAt: ts('cleared_at'),
+    /** `undo` | `fitted`. */
+    clearedReason: text('cleared_reason'),
+  },
+  (t) => [
+    uniqueIndex('pm_part_dismissals_open_uq').on(t.vantageEquipmentId, t.part, t.colour).where(sql`cleared_at is null`),
+    check('pm_part_dismissals_part', sql`part in ('drum', 'developer', 'transfer_belt', 'transfer_roller', 'fuser')`),
+    check('pm_part_dismissals_colour', sql`colour in ('', 'K', 'C', 'M', 'Y')`),
+    check('pm_part_dismissals_cleared_reason', sql`cleared_reason is null or cleared_reason in ('undo', 'fitted')`),
+  ],
+);
+
 /** Who changed what. One row per write — a bulk edit of 400 devices is one row listing 400 ids. */
 export const auditLog = pgTable(
   'audit_log',
