@@ -114,6 +114,34 @@ export async function setFamilyPmInterval(db: Db, familyId: number, pages: numbe
   await db.update(cartridgeFamilies).set({ pmIntervalPages: pages, updatedAt: new Date() }).where(eq(cartridgeFamilies.id, familyId));
 }
 
+/** Where each part life is stored: the same column names on `cartridge_families` and `model_part_lives`. */
+const PART_LIFE_COLUMN = {
+  drumK: 'lifeDrumK',
+  drumCmy: 'lifeDrumCmy',
+  developerK: 'lifeDeveloperK',
+  developerCmy: 'lifeDeveloperCmy',
+  transferBelt: 'lifeTransferBelt',
+  transferRoller: 'lifeTransferRoller',
+  fuser: 'lifeFuser',
+} as const satisfies Record<(typeof PART_LIFE_KEYS)[number], string>;
+type PartLifeColumn = (typeof PART_LIFE_COLUMN)[keyof typeof PART_LIFE_COLUMN];
+
+/** Validates the lives given (a missing key is skipped): `set` is keyed by column, `changed` by part for the audit log. */
+function partLifeChanges(lives: Partial<PartLives>): { set: Partial<Record<PartLifeColumn, number | null>>; changed: Partial<PartLives> } {
+  const set: Partial<Record<PartLifeColumn, number | null>> = {};
+  const changed: Partial<PartLives> = {};
+  for (const key of PART_LIFE_KEYS) {
+    const v = lives[key];
+    if (v === undefined) continue;
+    if (v !== null && (!Number.isInteger(v) || v < 1)) {
+      throw new SettingsError('A rated part life is a whole number of pages, 1 or more.', 'invalid_part_life');
+    }
+    set[PART_LIFE_COLUMN[key]] = v;
+    changed[key] = v;
+  }
+  return { set, changed };
+}
+
 /**
  * A family's rated part lives (pages); a missing key leaves that life unchanged, null clears it. With a
  * `userId` the change is written to the audit log (`family.part_lives`).
@@ -124,29 +152,10 @@ export async function setFamilyPartLives(
   lives: Partial<PartLives>,
   userId: number | null = null,
 ): Promise<void> {
-  const column = {
-    drumK: 'lifeDrumK',
-    drumCmy: 'lifeDrumCmy',
-    developerK: 'lifeDeveloperK',
-    developerCmy: 'lifeDeveloperCmy',
-    transferBelt: 'lifeTransferBelt',
-    transferRoller: 'lifeTransferRoller',
-    fuser: 'lifeFuser',
-  } as const satisfies Record<(typeof PART_LIFE_KEYS)[number], string>;
-  const set: Partial<Record<(typeof column)[keyof typeof column], number | null>> = {};
-  for (const key of PART_LIFE_KEYS) {
-    const v = lives[key];
-    if (v === undefined) continue;
-    if (v !== null && (!Number.isInteger(v) || v < 1)) {
-      throw new SettingsError('A rated part life is a whole number of pages, 1 or more.', 'invalid_part_life');
-    }
-    set[column[key]] = v;
-  }
+  const { set, changed } = partLifeChanges(lives);
   if (Object.keys(set).length === 0) return;
   await db.update(cartridgeFamilies).set({ ...set, updatedAt: new Date() }).where(eq(cartridgeFamilies.id, familyId));
   if (userId !== null) {
-    const changed: Partial<PartLives> = {};
-    for (const key of PART_LIFE_KEYS) if (lives[key] !== undefined) changed[key] = lives[key] as number | null;
     await db
       .insert(auditLog)
       .values({ userId, action: 'family.part_lives', entity: 'cartridge_family', entityIds: [familyId], details: { lives: changed } });
@@ -212,24 +221,7 @@ export async function setModelPartLives(
   lives: Partial<PartLives>,
   userId: number | null = null,
 ): Promise<void> {
-  const column = {
-    drumK: 'lifeDrumK',
-    drumCmy: 'lifeDrumCmy',
-    developerK: 'lifeDeveloperK',
-    developerCmy: 'lifeDeveloperCmy',
-    transferBelt: 'lifeTransferBelt',
-    transferRoller: 'lifeTransferRoller',
-    fuser: 'lifeFuser',
-  } as const satisfies Record<(typeof PART_LIFE_KEYS)[number], string>;
-  const set: Partial<Record<(typeof column)[keyof typeof column], number | null>> = {};
-  for (const key of PART_LIFE_KEYS) {
-    const v = lives[key];
-    if (v === undefined) continue;
-    if (v !== null && (!Number.isInteger(v) || v < 1)) {
-      throw new SettingsError('A rated part life is a whole number of pages, 1 or more.', 'invalid_part_life');
-    }
-    set[column[key]] = v;
-  }
+  const { set, changed } = partLifeChanges(lives);
   if (Object.keys(set).length === 0) return;
   await db.transaction(async (tx) => {
     const now = new Date();
@@ -242,8 +234,6 @@ export async function setModelPartLives(
       await tx.delete(modelPartLives).where(eq(modelPartLives.model, model));
     }
     if (userId !== null) {
-      const changed: Partial<PartLives> = {};
-      for (const key of PART_LIFE_KEYS) if (lives[key] !== undefined) changed[key] = lives[key] as number | null;
       await tx
         .insert(auditLog)
         .values({ userId, action: 'model.part_lives', entity: 'model', entityIds: [model], details: { model, lives: changed } });
