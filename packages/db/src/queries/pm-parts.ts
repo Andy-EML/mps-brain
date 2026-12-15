@@ -67,7 +67,7 @@ const rank = (f: PartFlag) => PART_KINDS.indexOf(f.part) * 10 + (f.colour === nu
 /**
  * Parts due on one machine: a part whose latest DRMS alarm is an end-of-life (2nd Call) and which
  * has not been fitted on or after the alarm's London day. An open dismissal hides a due part; a fit
- * on or after the dismissal's day closes it (`fittedDismissalIds`).
+ * on or after the dismissal's day, or a later 1st Call / prediction (a new cycle), closes it (`fittedDismissalIds`).
  */
 export function evaluatePartsDue(input: {
   alarms: { description: string | null; at: Date }[];
@@ -99,6 +99,12 @@ export function evaluatePartsDue(input: {
     const key = partKey(d.part, d.colour);
     const fit = input.fits.get(key);
     if (fit && fit.day >= londonDay(d.createdAt)) {
+      fittedDismissalIds.push(d.id);
+      continue;
+    }
+    // A 1st Call or prediction after the dismissal means the part was replaced and is in a new cycle, even
+    // when no fit shows in Vantage: the dismissal was for the old one and must not hide the next 2nd Call.
+    if (byKey.get(key)?.list.some((x) => x.level !== 'end' && x.at > d.createdAt)) {
       fittedDismissalIds.push(d.id);
       continue;
     }

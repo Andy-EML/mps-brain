@@ -65,6 +65,23 @@ describe('evaluatePartsDue', () => {
     expect(again.due).toHaveLength(1);
   });
 
+  it('a dismissal ends when the part starts a new cycle, so its next 2nd Call shows', () => {
+    // Dismissed after the 1 Jul 2nd Call; the part is then replaced (1st Call), and later reaches end of life again.
+    const alarms = [alarm(MAG, '2026-07-01T10:00:00Z'), alarm('PartsLife(IU_M) 1st Call', '2026-09-01T10:00:00Z')];
+    const afterNewCycle = run(alarms, none, [dismissal]);
+    expect(afterNewCycle.fittedDismissalIds).toEqual([7]);
+    const again = run([...alarms, alarm(MAG, '2026-11-01T10:00:00Z')], none, [dismissal]);
+    expect(again.fittedDismissalIds).toEqual([7]);
+    expect(again.due).toEqual([{ part: 'drum', colour: 'M', alarmAt: at('2026-11-01T10:00:00Z') }]);
+    expect(again.dismissed).toEqual([]);
+  });
+
+  it('a 1st Call from before the dismissal does not end it', () => {
+    const r = run([alarm('PartsLife(IU_M) 1st Call', '2026-06-01T10:00:00Z'), alarm(MAG, '2026-07-01T10:00:00Z')], none, [dismissal]);
+    expect(r.fittedDismissalIds).toEqual([]);
+    expect(r.dismissed.map((d) => d.id)).toEqual([7]);
+  });
+
   it('one-per-machine parts have colour null', () => {
     const r = run([alarm('PartsLife(Fusing unit) 2nd Call', '2026-07-01T10:00:00Z')]);
     expect(r.due).toEqual([{ part: 'fuser', colour: null, alarmAt: at('2026-07-01T10:00:00Z') }]);
