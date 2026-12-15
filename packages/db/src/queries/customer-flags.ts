@@ -185,7 +185,7 @@ export async function setSelfManaged(
   const now = args.now ?? new Date();
   const note = args.note?.trim() ? args.note.trim() : null;
   return db.transaction(async (tx) => {
-    const t = tx as unknown as Db;
+    const t: Db = tx;
     await t
       .insert(customerFlags)
       .values({ vantageCustomerId: args.vantageCustomerId, selfManaged: args.on, selfManagedNote: note, updatedBy: args.userId, updatedAt: now })

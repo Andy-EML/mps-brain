@@ -167,7 +167,7 @@ export async function saveModelPartLivesForFamily(
 ): Promise<void> {
   if (overrides.length === 0) return;
   await db.transaction(async (tx) => {
-    const t = tx as unknown as Db;
+    const t: Db = tx;
     const members = await t
       .select({ model: cartridgeFamilyModels.model })
       .from(cartridgeFamilyModels)

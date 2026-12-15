@@ -237,7 +237,7 @@ export async function matchSalesOrders(db: Db, now: Date = new Date()): Promise<
             sql`${vantageSalesOrders.orderDate} >= ${floor}`,
           ),
         );
-      const calls = await loadServiceCallTonerLines(tx as unknown as Db, { since: floor });
+      const calls = await loadServiceCallTonerLines(tx, { since: floor });
       // Oldest first, a sales order before a service call on the same day, then lowest id: the first candidate in this list wins.
       const candidates: Candidate[] = [
         ...found.map((f) => ({ ...f, orderDate: f.orderDate!, equipmentId: f.equipmentId === null ? null : Number(f.equipmentId) }) as Candidate),

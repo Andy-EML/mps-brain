@@ -152,7 +152,7 @@ export async function setOtherDealer(
   }
   const override = a.mode === 'default' ? null : a.mode;
   await db.transaction(async (tx) => {
-    const t = tx as unknown as Db;
+    const t: Db = tx;
     await t
       .insert(customerFlags)
       .values({ vantageCustomerId: a.vantageCustomerId, otherDealerOverride: override, otherDealerName: name, updatedBy: a.userId, updatedAt: now })

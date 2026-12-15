@@ -130,7 +130,7 @@ export async function evaluateSpareBlack(
 
         if (ineligible === null) {
           const lowAt = c.source === 'level' ? (readings.find((r) => r.snapshotId === c.lowSnapshotId)?.at ?? c.at) : c.at;
-          start ??= await firstCartridgeStart(tx as unknown as Db, d.drmsId, lowAt, countingStart);
+          start ??= await firstCartridgeStart(tx, d.drmsId, lowAt, countingStart);
           const guardStart: Date = start;
           // One proposal or one Vantage line replaces at most one cartridge: those already tied to an
           // earlier change (as its proposal or its covering line) are consumed.
@@ -160,7 +160,7 @@ export async function evaluateSpareBlack(
             reason = 'proposal';
             proposalId = existing.id;
           } else {
-            const line = await blackLineSince(tx as unknown as Db, d.drmsId, d.vantageEquipmentId!, guardStart, usedLines, usedWorkItems);
+            const line = await blackLineSince(tx, d.drmsId, d.vantageEquipmentId!, guardStart, usedLines, usedWorkItems);
             if (line !== null) {
               outcome = 'covered';
               if (line.kind === 'service_call') {

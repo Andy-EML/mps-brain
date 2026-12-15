@@ -146,7 +146,7 @@ export async function updateDeviceSettings(
     await tx
       .delete(replenishmentSettings)
       .where(and(eq(replenishmentSettings.scope, 'device'), inArray(replenishmentSettings.drmsEquipmentId, ids), allNull()));
-    await audit(tx as unknown as Db, args.userId, 'device', ids, values, now);
+    await audit(tx, args.userId, 'device', ids, values, now);
   });
   return { updated: ids.length };
 }
@@ -169,7 +169,7 @@ export async function updateCustomerSettings(
     await tx
       .delete(replenishmentSettings)
       .where(and(eq(replenishmentSettings.scope, 'customer'), eq(replenishmentSettings.vantageCustomerId, args.vantageCustomerId), allNull()));
-    await audit(tx as unknown as Db, args.userId, 'customer', [args.vantageCustomerId], values, now);
+    await audit(tx, args.userId, 'customer', [args.vantageCustomerId], values, now);
   });
 }
 
@@ -181,7 +181,7 @@ export async function updateDefaultSettings(db: Db, args: { patch: SettingsPatch
       .update(replenishmentSettings)
       .set({ ...values, updatedBy: args.userId, updatedAt: now })
       .where(eq(replenishmentSettings.scope, 'default'));
-    await audit(tx as unknown as Db, args.userId, 'default', [], values, now);
+    await audit(tx, args.userId, 'default', [], values, now);
   });
 }
 

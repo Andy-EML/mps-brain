@@ -95,7 +95,7 @@ export async function hideDevices(
     const newly = inserted.map((r) => r.drmsId);
     if (newly.length === 0) return { hidden: 0, superseded: 0, alertsCleared: 0 };
 
-    const superseded = await supersedePending(tx as unknown as Db, newly, now);
+    const superseded = await supersedePending(tx, newly, now);
     const cleared = await tx
       .update(deviceAlerts)
       .set({

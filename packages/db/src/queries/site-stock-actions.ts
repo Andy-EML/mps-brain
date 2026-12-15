@@ -142,7 +142,7 @@ export async function saveFamily(db: Db, args: SaveFamilyArgs): Promise<{ family
     await tx.delete(m).where(eq(m.familyId, familyId));
     if (models.length > 0) await tx.insert(m).values(models.map((model) => ({ model, familyId })));
 
-    await audit(tx as unknown as Db, {
+    await audit(tx, {
       userId: args.userId,
       action: args.id === undefined ? 'family.create' : 'family.update',
       entity: 'family',
@@ -162,7 +162,7 @@ export async function deleteFamily(db: Db, args: { id: number; userId: number; n
     const shelves = await tx.select({ id: siteStockShelves.id }).from(siteStockShelves).where(eq(siteStockShelves.familyId, args.id)).limit(1);
     if (shelves.length > 0) throw new SiteStockError('Shelves still use this family. Delete them first.', 'in_use');
     await tx.delete(cartridgeFamilies).where(eq(cartridgeFamilies.id, args.id)); // its model rows cascade
-    await audit(tx as unknown as Db, { userId: args.userId, action: 'family.delete', entity: 'family', ids: [args.id], details: { name: fam.name }, now });
+    await audit(tx, { userId: args.userId, action: 'family.delete', entity: 'family', ids: [args.id], details: { name: fam.name }, now });
   });
 }
 
@@ -225,8 +225,8 @@ export async function createShelf(
       })
       .returning({ id: s.id });
     const shelfId = row!.id;
-    await seedMembers(tx as unknown as Db, [shelfId], now);
-    await audit(tx as unknown as Db, {
+    await seedMembers(tx, [shelfId], now);
+    await audit(tx, {
       userId: args.userId,
       action: 'shelf.create',
       entity: 'shelf',
@@ -260,7 +260,7 @@ export async function updateShelf(
       .where(eq(s.id, args.shelfId))
       .returning({ id: s.id });
     if (done.length === 0) throw new SiteStockError('That shelf no longer exists.', 'not_found');
-    await audit(tx as unknown as Db, {
+    await audit(tx, {
       userId: args.userId,
       action: 'shelf.update',
       entity: 'shelf',
@@ -300,7 +300,7 @@ export async function deleteShelf(db: Db, args: { shelfId: number; userId: numbe
       .returning({ id: p.id });
     await tx.update(p).set({ shelfId: null }).where(eq(p.shelfId, args.shelfId));
     await tx.delete(siteStockShelves).where(eq(siteStockShelves.id, args.shelfId)); // events cascade
-    await audit(tx as unknown as Db, {
+    await audit(tx, {
       userId: args.userId,
       action: 'shelf.delete',
       entity: 'shelf',
@@ -402,7 +402,7 @@ export async function applyImport(
   if (args.rows.length === 0) throw new SiteStockError('The file has no rows to import.', 'empty');
 
   return db.transaction(async (tx) => {
-    const planned = await plan(tx as unknown as Db, args.rows);
+    const planned = await plan(tx, args.rows);
     const errors = planned.filter((p) => p.preview.action === 'error');
     if (errors.length > 0) {
       throw new SiteStockError(errors.map((e) => `Line ${e.preview.line}: ${e.preview.message}`).join('; '), 'bad_value');
@@ -435,8 +435,8 @@ export async function applyImport(
         unchanged++;
       }
     }
-    await seedMembers(tx as unknown as Db, createdIds, now);
-    await audit(tx as unknown as Db, {
+    await seedMembers(tx, createdIds, now);
+    await audit(tx, {
       userId: args.userId,
       action: 'shelf.import',
       entity: 'shelf',

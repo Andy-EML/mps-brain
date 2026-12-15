@@ -64,7 +64,7 @@ async function dropIfEmpty(t: Db, id: number): Promise<void> {
 }
 
 async function inTx(db: Db, work: (t: Db) => Promise<void>): Promise<void> {
-  await db.transaction(async (tx) => work(tx as unknown as Db));
+  await db.transaction(async (tx) => work(tx));
 }
 
 /**
