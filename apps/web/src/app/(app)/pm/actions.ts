@@ -2,14 +2,14 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { SettingsError, addToPlan, dismissPm, getEquipmentPm, markPmBooked, setOtherDealer, setPriority, setWhenInArea, undoPmAction } from '@mps/db/queries';
+import { SettingsError, addToPlan, dismissPm, dismissPmPart, getEquipmentPm, markPmBooked, setOtherDealer, setPriority, setWhenInArea, undoPmAction, undoPmPart } from '@mps/db/queries';
 import { requireUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
-import { parseBookedForm, parseDismissForm, parseUndoForm, pmErrorKey, pmReturnHref } from '@/lib/pm-action-form';
+import { parseBookedForm, parseDismissForm, parsePartDismissForm, parsePartUndoForm, parseUndoForm, pmErrorKey, pmReturnHref } from '@/lib/pm-action-form';
 import { parsePlanForm } from '@/lib/pm-plan-form';
 
 /**
- * `/pm` row actions: Mark booked, Dismiss, Undo, and the planner ones (Priority, When in area, Add
+ * `/pm` row actions: Mark booked, Dismiss, Undo, the same for one part, and the planner ones (Priority, When in area, Add
  * to plan, Mark as ours). Recorded in the app only — nothing is written to
  * Vantage. Each calls `requireUser()` first (an action is a public POST endpoint) and takes the
  * user id from the session, never the form. Every form posts `return`, the list URL it came from;
@@ -54,6 +54,15 @@ export async function undoPmActionAction(formData: FormData): Promise<void> {
   // undoPmAction returns false when the action was already cleared (by someone else, or a visit was
   // seen): nothing left to undo, so the list simply reloads.
   await run(formData, (userId) => undoPmAction(getDb(), parseUndoForm(formData).actionId, userId));
+}
+
+export async function dismissPmPartAction(formData: FormData): Promise<void> {
+  await run(formData, (userId) => dismissPmPart(getDb(), { ...parsePartDismissForm(formData), userId }));
+}
+
+export async function undoPmPartAction(formData: FormData): Promise<void> {
+  // False when it was already cleared (undone, or the part was fitted): the list simply reloads.
+  await run(formData, (userId) => undoPmPart(getDb(), parsePartUndoForm(formData).id, userId));
 }
 
 /** A malformed or stale planner form (the same sentence as `pmErrorMessage('invalid_pm_action')`). */

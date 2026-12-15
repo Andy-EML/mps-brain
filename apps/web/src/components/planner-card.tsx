@@ -8,6 +8,7 @@ import { Ellipsis, Star } from 'lucide-react';
 import type { BoardCard } from '@mps/db/queries';
 import { cn } from 'cn';
 import { bookCardAction, moveCardAction, removeCardAction, togglePriorityPlannerAction, unbookCardAction } from '@/app/(app)/pm/planner/actions';
+import { PmPartsChip } from '@/components/pm-parts-chip';
 import { statusLabel, statusTone } from '@/components/pm-status';
 import { SubmitButton } from '@/components/submit-button';
 import { ToneBadge } from '@/components/tone-badge';
@@ -152,6 +153,7 @@ export function PlannerCard({ card: c, back, badge, customerLink, deviceLink, er
         {c.overdueMonths !== null && c.overdueMonths >= 1 ? (
           <span className="text-[12px] font-medium text-critical">overdue {c.overdueMonths}m</span>
         ) : null}
+        <PmPartsChip parts={c.partsDue} />
         {tag ? (
           <ToneBadge tone="ok" dot={false} className="px-2 py-0.5 text-[12px]">
             {tag}

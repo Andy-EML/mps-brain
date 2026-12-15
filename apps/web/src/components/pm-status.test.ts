@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SNOOZE_DAYS, SNOOZE_DAYS, type PmAction, type PmResult, type Visit } from '@mps/db/queries';
-import { DEFAULT_SNOOZE_OPTION, SNOOZE_OPTIONS, actionText, dueText, clockSourceText, dismissReasonLabel, frequentText, lastVisitText, overdueKind, pagesText, pctText, reasonText, statusLabel, statusTone, verdictText, visitActionText, visitCategories, visitLengthText, visitMeterText } from './pm-status';
+import { DEFAULT_SNOOZE_OPTION, SNOOZE_OPTIONS, actionText, dueText, clockSourceText, dismissReasonLabel, frequentText, lastVisitText, overdueKind, pagesText, partLabel, partsNames, partsText, partsTitle, pctText, reasonText, statusLabel, statusTone, verdictText, visitActionText, visitCategories, visitLengthText, visitMeterText } from './pm-status';
 
 const visit = (over: Partial<Visit> = {}): Visit => ({
   day: '2026-10-02',
@@ -307,5 +307,30 @@ describe('dueText', () => {
   });
   it('is a dash with neither date', () => {
     expect(dueText({ status: 'unknown', estDueDate: null, timeCapDate: null }, NOW)).toEqual({ text: '—', note: null });
+  });
+});
+
+describe('parts due text', () => {
+  const alarmAt = new Date('2026-12-03T12:00:00Z');
+  const drum = { part: 'drum' as const, colour: 'M' as const, alarmAt };
+  const fuser = { part: 'fuser' as const, colour: null, alarmAt: new Date('2026-11-21T12:00:00Z') };
+
+  it('names a part, with the colour letter when it has one', () => {
+    expect(partLabel(drum)).toBe('Drum M');
+    expect(partLabel({ part: 'developer', colour: 'K' })).toBe('Developer K');
+    expect(partLabel({ part: 'transfer_belt', colour: null })).toBe('Transfer belt');
+    expect(partLabel({ part: 'transfer_roller', colour: null })).toBe('Transfer roller');
+    expect(partLabel(fuser)).toBe('Fuser');
+  });
+
+  it('lists the parts for the chip and the CSV, and has no chip when none are due', () => {
+    expect(partsText([drum, fuser])).toBe('Parts: Drum M, Fuser');
+    expect(partsText([])).toBeNull();
+    expect(partsNames([drum, fuser])).toBe('Drum M, Fuser');
+    expect(partsNames([])).toBe('');
+  });
+
+  it('gives each part its alarm day in the tooltip', () => {
+    expect(partsTitle([drum, fuser])).toBe('Drum M: end of life since 3 Dec\nFuser: end of life since 21 Nov');
   });
 });

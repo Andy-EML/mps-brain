@@ -202,6 +202,12 @@ describe('upcomingView', () => {
     expect(c3!.locationNote).toBe('No map location — matching on GU14 only');
   });
 
+  it('carries the parts due to the machine line', () => {
+    const partsDue = [{ part: 'drum' as const, colour: 'M' as const, alarmAt: new Date('2026-11-20T09:00:00Z') }];
+    const v = upcomingView({ engineers: [engineer([call({ suggestions: [suggestion({ partsDue })] })])] }, fresh, now);
+    expect(v.engineers[0]!.days[0]!.calls[0]!.others[0]!.partsDue).toEqual(partsDue);
+  });
+
   it('says one machine here, singular', () => {
     const v = upcomingView({ engineers: [engineer([call({ suggestions: [suggestion({ sameSite: true })] })])] }, fresh, now);
     expect(v.engineers[0]!.days[0]!.calls[0]!.siteText).toBe('Bravo Ltd — 1 machine here');

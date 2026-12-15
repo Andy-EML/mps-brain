@@ -1,5 +1,6 @@
 import type { PmRow } from '@mps/db/queries';
 import { PmDetail } from '@/components/pm-detail';
+import { PmPartsChip } from '@/components/pm-parts-chip';
 import { actionByText, actionText, statusLabel, statusTone } from '@/components/pm-status';
 import { ToneBadge } from '@/components/tone-badge';
 
@@ -37,6 +38,7 @@ export function PmCard({ linked, hidden = false, row, qualifyingMinutes, timeCap
             <ToneBadge tone={statusTone(res.status)} className="px-2 py-0.5 text-[12px]">
               {statusLabel(res.status)}
             </ToneBadge>
+            <PmPartsChip parts={row.partsDue} />
           </span>
         ) : null}
       </div>

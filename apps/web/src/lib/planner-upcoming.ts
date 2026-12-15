@@ -1,4 +1,4 @@
-import type { PmStatus, PmSuggestion, UpcomingCall, UpcomingEngineer } from '@mps/db/queries';
+import type { PartFlag, PmStatus, PmSuggestion, UpcomingCall, UpcomingEngineer } from '@mps/db/queries';
 import { customerHref } from '../components/customers';
 import { formatDayMonth, shortModel } from './format';
 import { visibleColumnOf } from './planner-columns';
@@ -89,6 +89,8 @@ export interface UpcomingSuggestionView {
   status: PmStatus;
   priority: boolean;
   whenInArea: boolean;
+  /** Parts at end of life, for the Parts chip. */
+  partsDue: PartFlag[];
   /** The board column the machine already shows in (Planned also keeps Ask); null when it is free. */
   onBoard: 'Planned' | 'Booked' | null;
   /** Not on the board (a Done card counts as not on it), so it can be added or asked about. */
@@ -186,6 +188,7 @@ export function upcomingView(
         status: s.status,
         priority: s.priority,
         whenInArea: s.whenInArea,
+        partsDue: s.partsDue,
         onBoard: column === null ? null : ON_BOARD_LABEL[column],
         canAdd: free,
         canAsk: canAsk && column !== 'booked',

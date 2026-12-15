@@ -10,6 +10,7 @@ import 'leaflet.markercluster';
 import { MapContainer, TileLayer, useMap } from 'react-leaflet';
 import type { LatLng, MapPin } from '@mps/db/queries';
 import { customerHref } from '@/components/customers';
+import { partsText, partsTitle } from '@/components/pm-status';
 import { deviceHref } from '@/lib/device-origin';
 import { OSM_ATTRIBUTION, OSM_TILES, boardColumnText, pinDueText, pinTone, type Box, type PinTone } from '@/lib/planner-map';
 
@@ -99,6 +100,13 @@ function popupHtml(p: MapPin, drmsId: string | undefined): string {
   const machine = [p.model, p.serial].filter(Boolean).join(' · ');
   if (machine) lines.push(esc(machine));
   lines.push(esc(pinDueText(p)) + (p.priority ? ' · Priority' : ''));
+  const parts = partsText(p.partsDue);
+  if (parts) {
+    // Same look as `PmPartsChip`; the popup is an HTML string.
+    lines.push(
+      `<span class="inline-flex rounded-full bg-warn/10 px-2 py-0.5 text-[12px] font-medium text-warn" title="${esc(partsTitle(p.partsDue))}">${esc(parts)}</span>`,
+    );
+  }
   const column = boardColumnText(p.boardColumn);
   if (column) lines.push(`On the board: <strong>${esc(column)}</strong>`);
   if (p.approximate) lines.push('<em>approximate — district centre</em>');

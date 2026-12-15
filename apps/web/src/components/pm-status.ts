@@ -1,6 +1,6 @@
-import type { DismissReason, PmAction, PmResult, PmStatus, PmVisit, Visit, VisitVerdict } from '@mps/db/queries';
-import { pmDue } from '@mps/core';
-import { formatDate, formatNumber, formatPercent } from '../lib/format';
+import type { DismissReason, PartFlag, PmAction, PmResult, PmStatus, PmVisit, Visit, VisitVerdict } from '@mps/db/queries';
+import { PART_LABELS, pmDue } from '@mps/core';
+import { formatDate, formatDayMonth, formatNumber, formatPercent } from '../lib/format';
 import type { Tone } from './toner';
 
 /**
@@ -81,6 +81,24 @@ export function dueText(
   if (due.basis === 'time_cap') return { text: formatDate(due.date), note: 'Time cap' };
   return { text: formatDate(due.date), note: capNote };
 }
+
+/** A wear part in short: `Drum M`, `Developer K`, `Fuser`. */
+export function partLabel(p: Pick<PartFlag, 'part' | 'colour'>): string {
+  const name = p.part === 'drum' ? 'Drum' : PART_LABELS[p.part];
+  return p.colour === null ? name : `${name} ${p.colour}`;
+}
+
+/** The parts at end of life, for the CSV: `Drum M, Fuser`, or blank when none are. */
+export const partsNames = (flags: PartFlag[]): string => flags.map(partLabel).join(', ');
+
+/** The Parts chip: `Parts: Drum M, Fuser`, or null when no part is due. */
+export const partsText = (flags: PartFlag[]): string | null => (flags.length === 0 ? null : `Parts: ${partsNames(flags)}`);
+
+/** When one part reached end of life: `end of life since 3 Dec`. */
+export const partSinceText = (alarmAt: Date): string => `end of life since ${formatDayMonth(alarmAt)}`;
+
+/** The Parts chip's tooltip, one part per line: `Drum M: end of life since 3 Dec`. */
+export const partsTitle = (flags: PartFlag[]): string => flags.map((f) => `${partLabel(f)}: ${partSinceText(f.alarmAt)}`).join('\n');
 
 export type OverdueKind = 'pages' | 'time';
 

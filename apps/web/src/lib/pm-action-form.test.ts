@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SettingsError } from '@mps/db/queries';
-import { parseBookedForm, parseDismissForm, parseUndoForm, pmErrorKey, pmErrorMessage, pmReturnHref } from './pm-action-form';
+import { parseBookedForm, parseDismissForm, parsePartDismissForm, parsePartUndoForm, parseUndoForm, pmErrorKey, pmErrorMessage, pmReturnHref } from './pm-action-form';
 
 function form(entries: Record<string, string>): FormData {
   const data = new FormData();
@@ -104,6 +104,31 @@ describe('parseUndoForm', () => {
   it('reads the action and machine ids', () => {
     expect(parseUndoForm(form({ actionId: '5', vantageEquipmentId: '42' }))).toEqual({ actionId: 5, vantageEquipmentId: 42 });
     expect(codeOf(() => parseUndoForm(form({ actionId: '', vantageEquipmentId: '42' })))).toBe('invalid_pm_action');
+  });
+});
+
+describe('parsePartDismissForm', () => {
+  it('reads the machine, part and colour', () => {
+    expect(parsePartDismissForm(form({ vantageEquipmentId: '42', part: 'drum', colour: 'M' }))).toEqual({ vantageEquipmentId: 42, part: 'drum', colour: 'M' });
+  });
+
+  it('a blank or missing colour is null', () => {
+    expect(parsePartDismissForm(form({ vantageEquipmentId: '42', part: 'fuser', colour: '' }))).toEqual({ vantageEquipmentId: 42, part: 'fuser', colour: null });
+    expect(parsePartDismissForm(form({ vantageEquipmentId: '42', part: 'fuser' })).colour).toBeNull();
+  });
+
+  it('refuses an unknown part or colour, or no machine', () => {
+    expect(codeOf(() => parsePartDismissForm(form({ vantageEquipmentId: '42', part: 'toner', colour: 'M' })))).toBe('invalid_pm_action');
+    expect(codeOf(() => parsePartDismissForm(form({ vantageEquipmentId: '42', part: 'drum', colour: 'X' })))).toBe('invalid_pm_action');
+    expect(codeOf(() => parsePartDismissForm(form({ part: 'drum', colour: 'M' })))).toBe('invalid_pm_action');
+  });
+});
+
+describe('parsePartUndoForm', () => {
+  it('reads the dismissal id', () => {
+    expect(parsePartUndoForm(form({ id: '5' }))).toEqual({ id: 5 });
+    expect(codeOf(() => parsePartUndoForm(form({ id: '0' })))).toBe('invalid_pm_action');
+    expect(codeOf(() => parsePartUndoForm(form({})))).toBe('invalid_pm_action');
   });
 });
 

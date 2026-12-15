@@ -10,6 +10,7 @@ import { mapAddToPlanAction, mapAskEngineerAction, mapDismissAction, type MapAct
 import { writeClipboard } from '@/components/copy-text';
 import { LazyCustomerContact } from '@/components/lazy-customer-contact';
 import { LazyPartsPanel } from '@/components/lazy-parts-panel';
+import { PmPartsChip } from '@/components/pm-parts-chip';
 import { DismissFields } from '@/components/pm-dismiss-fields';
 import { ToneBadge } from '@/components/tone-badge';
 import { Button } from '@/components/ui/button';
@@ -333,6 +334,7 @@ function MachineRow({
           />
         ) : null}
       </div>
+      <PmPartsChip parts={s.partsDue} className="mb-0.5 ml-5" />
       {rendered ? (
         <div id={detailsId} hidden={!open} className="mt-0.5 mb-1 ml-5 rounded-md border border-line bg-card px-2.5 py-2">
           <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">

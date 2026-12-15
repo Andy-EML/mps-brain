@@ -1,6 +1,6 @@
 import { pmDue } from '@mps/core';
 import { getPmSettings, listPmDue, overdueMonths, type BoardColumnStored } from '@mps/db/queries';
-import { dismissReasonLabel, reasonText, statusLabel, visitReferences } from '@/components/pm-status';
+import { dismissReasonLabel, partsNames, reasonText, statusLabel, visitReferences } from '@/components/pm-status';
 import { requireUser } from '@/lib/auth';
 import { toCsv } from '@/lib/csv';
 import { getDb } from '@/lib/db';
@@ -27,6 +27,7 @@ const HEADERS = [
   'Time cap (UK time)',
   'Status',
   'Reason',
+  'Parts due',
   'PM booked for (UK time)',
   'Frequent visits',
   'Hold lifts (UK time)',
@@ -95,6 +96,7 @@ export async function GET(request: Request) {
         isoDay(res.timeCapDate),
         statusLabel(res.status),
         reasonText(res.reason, settings.timeCapMonths, res.clockSource),
+        partsNames(r.partsDue),
         isoDay(res.status === 'booked' ? res.bookedFor : null),
         res.status === 'held' ? res.frequentVisits : null,
         isoDay(res.status === 'held' ? res.holdUntil : null),

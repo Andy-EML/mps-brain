@@ -1,6 +1,7 @@
-import { londonDay } from '@mps/core';
+import { PART_COLOURS, PART_KINDS, londonDay, type PartColour, type PartKind } from '@mps/core';
 import { DEFAULT_SNOOZE_DAYS, SNOOZE_DAYS, SNOOZE_NEVER, SettingsError, type DismissReason, type SnoozeChoice } from '@mps/db/queries';
-import { formText } from './form-data';
+import { formText, formTextOrNull } from './form-data';
+import { badPmForm, pmFormId } from './pm-plan-form';
 
 /**
  * Turns the `/pm` row forms (Mark booked, Dismiss, Undo) into the arguments of `markPmBooked`,
@@ -10,7 +11,8 @@ import { formText } from './form-data';
  * Fields: `vantageEquipmentId` on every form; booked — `bookedFor` (`yyyy-mm-dd`, optional),
  * `reference` (optional); dismiss — `reason`, `note` (required for `other`), `snoozeDays`
  * (30 / 90 / 180, default 90, ignored for `serviced_outside`), `servicedOn` (`yyyy-mm-dd`, only for
- * `serviced_outside`, default today in London, never in the future); undo — `actionId`.
+ * `serviced_outside`, default today in London, never in the future); undo — `actionId`; dismiss a
+ * part — `part`, `colour` (blank for a one-per-machine part); undo a part — `id`.
  */
 
 const BOOKED_PAST_DAYS = 14;
@@ -91,6 +93,19 @@ export function parseUndoForm(formData: FormData): { actionId: number; vantageEq
     actionId: id(formText(formData, 'actionId'), 'The action'),
     vantageEquipmentId: id(formText(formData, 'vantageEquipmentId'), 'The machine'),
   };
+}
+
+export function parsePartDismissForm(formData: FormData): { vantageEquipmentId: number; part: PartKind; colour: PartColour | null } {
+  const vantageEquipmentId = pmFormId(formTextOrNull(formData, 'vantageEquipmentId'));
+  const part = PART_KINDS.find((k) => k === formText(formData, 'part'));
+  const colourRaw = formText(formData, 'colour');
+  const colour = colourRaw === '' ? null : PART_COLOURS.find((c) => c === colourRaw);
+  if (part === undefined || colour === undefined) badPmForm();
+  return { vantageEquipmentId, part, colour };
+}
+
+export function parsePartUndoForm(formData: FormData): { id: number } {
+  return { id: pmFormId(formTextOrNull(formData, 'id')) };
 }
 
 /**

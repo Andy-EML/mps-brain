@@ -10,13 +10,16 @@ import { cn } from 'cn';
 import {
   addToPlanAction,
   dismissPmAction,
+  dismissPmPartAction,
   markOursAction,
   markPmBookedAction,
   togglePriorityAction,
   toggleWhenInAreaAction,
   undoPmActionAction,
+  undoPmPartAction,
 } from '@/app/(app)/pm/actions';
 import { PmDetail } from '@/components/pm-detail';
+import { PmPartsChip } from '@/components/pm-parts-chip';
 import { PmOtherDealerDialog } from '@/components/pm-other-dealer-dialog';
 import {
   actionByText,
@@ -24,6 +27,8 @@ import {
   dueText,
   lastVisitText,
   pagesText,
+  partLabel,
+  partSinceText,
   pctText,
   statusLabel,
   statusTone,
@@ -161,6 +166,7 @@ export function PmRow({
             <ToneBadge tone={statusTone(res.status)} className="px-2 py-0.5 text-[12px]">
               {statusLabel(res.status)}
             </ToneBadge>
+            <PmPartsChip parts={r.partsDue} />
           </span>
           {res.status === 'booked' && res.bookedFor ? (
             <span className="mt-1 block text-[12px] text-muted-foreground">In Vantage for {formatDate(res.bookedFor)}</span>
@@ -382,6 +388,7 @@ function Panel({
         afterSummary={
           // The panel renders on the row's first open, so parts load then, one machine at a time.
           <>
+            <PartsAtEndOfLife row={r} back={back} />
             {/* Phone and Vantage alert notes, loaded with the parts on the row's first open. */}
             <LazyCustomerContact vantageEquipmentId={r.vantageEquipmentId} className="border-t border-line px-5 py-4" />
             <section aria-label="Parts" className="border-t border-line px-5 py-4">
@@ -396,6 +403,69 @@ function Panel({
         <DismissForm vantageEquipmentId={r.vantageEquipmentId} back={back} today={today} />
       </div>
     </div>
+  );
+}
+
+/** Each part at end of life with its own *Dismiss*, and the parts already ignored, muted, with *Undo*. */
+function PartsAtEndOfLife({ row: r, back }: { row: PmRowData; back: string }) {
+  if (r.partsDue.length === 0 && r.partsDismissed.length === 0) return null;
+  const item = 'flex flex-wrap items-center justify-between gap-x-4 gap-y-1';
+  return (
+    <section aria-label="Parts at end of life" className="border-t border-line px-5 py-4 text-[13px]">
+      {r.partsDue.length > 0 ? (
+        <>
+          <h3 className="mb-2 font-medium">Parts at end of life</h3>
+          <ul className="max-w-xl space-y-1.5">
+            {r.partsDue.map((p) => (
+              <li key={`${p.part}:${p.colour ?? ''}`} className={item}>
+                <span>
+                  {partLabel(p)} <span className="text-muted-foreground">{partSinceText(p.alarmAt)}</span>
+                </span>
+                <form action={dismissPmPartAction}>
+                  <PlanFields id={r.vantageEquipmentId} back={back} />
+                  <input type="hidden" name="part" value={p.part} />
+                  <input type="hidden" name="colour" value={p.colour ?? ''} />
+                  <SubmitButton
+                    label="Dismiss"
+                    ariaLabel={machineActionLabel(`Dismiss ${partLabel(p)}`, r.customerName, r.serial)}
+                    variant="outline"
+                    pendingLabel="Saving…"
+                    size="sm"
+                    className="h-9 px-3"
+                  />
+                </form>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {r.partsDismissed.length > 0 ? (
+        <div className={cn('text-muted-foreground', r.partsDue.length > 0 && 'mt-4')}>
+          <h3 className="mb-2 font-medium">Ignored parts</h3>
+          <ul className="max-w-xl space-y-1.5">
+            {r.partsDismissed.map((p) => (
+              <li key={p.id} className={item}>
+                <span>
+                  {partLabel(p)} {partSinceText(p.alarmAt)}
+                </span>
+                <form action={undoPmPartAction}>
+                  <PlanFields id={r.vantageEquipmentId} back={back} />
+                  <input type="hidden" name="id" value={p.id} />
+                  <SubmitButton
+                    label="Undo"
+                    ariaLabel={machineActionLabel(`Undo ignoring ${partLabel(p)}`, r.customerName, r.serial)}
+                    variant="outline"
+                    pendingLabel="Undoing…"
+                    size="sm"
+                    className="h-9 px-3"
+                  />
+                </form>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
