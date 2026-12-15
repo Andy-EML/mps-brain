@@ -14,7 +14,7 @@
 
 - Only level `end` (`2nd Call`, per `parsePartsAlarm`) flags. `near_end`, `predicted`, toner filter warnings, jams: never.
 - PM status / clock / interval logic unchanged. Parts is a reason, not a `PmStatus`.
-- Cleared when the newest fit of that part+colour has London day >= alarm's London day (`londonDay` from pm-due.ts).
+- Cleared when the newest fit of that part+colour has London day >= alarm's London day (`londonDay` from `@mps/core`).
 - Snooze/Never machine dismiss hides parts. **Serviced outside does NOT hide parts.**
 - No Vantage writes, no worker job changes. Migration 0032 applied by worker restart; restart worker BEFORE web code that queries the table is loaded.
 - Repo files are not prettier-formatted: never run `prettier --write`.
