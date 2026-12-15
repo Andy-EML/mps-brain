@@ -1,10 +1,8 @@
 import {
   PART_COLOURS,
-  classifyPart,
   deliveryColour,
   effectiveTonerLevel,
   isColourModel,
-  isColourPart,
   mergePartLives,
   parsePartsAlarm,
   partLifeKey,
@@ -28,6 +26,7 @@ import {
 } from '../schema';
 import { loadMeterSeries } from './meter-history';
 import { DEFAULT_PM_SETTINGS, groupVisits, londonDay, type Visit } from './pm-due';
+import { latestPartAlarm, newestFits, partKey } from './pm-parts';
 import { loadVisits, modelRowToLives } from './pm-queries';
 import { METER_NAMES, TONER_NAMES } from './shared';
 import { INTERPOLATE_MAX_DAYS, meterAt, type YieldMeterPoint } from './toner-yield';
@@ -102,25 +101,6 @@ export interface DeviceParts {
   parts: PartStatusRow[];
   /** The machine's own `PM Warning(PM Count)` alarm, unless a field visit on or after its day has happened since. */
   pmCountWarning: { receivedAt: Date } | null;
-}
-
-const SEVERITY: Record<PartAlarmLevel, number> = { end: 3, near_end: 2, predicted: 1 };
-
-interface Alarm {
-  level: PartAlarmLevel;
-  at: Date;
-}
-
-/**
- * The latest alarm: the current life cycle's state (a 1st call or prediction after an end means the
- * part was replaced since), the most severe among alarms at the same instant.
- */
-function latest(alarms: Alarm[]): Alarm | null {
-  let best: Alarm | null = null;
-  for (const a of alarms) {
-    if (!best || a.at > best.at || (a.at.getTime() === best.at.getTime() && SEVERITY[a.level] > SEVERITY[best.level])) best = a;
-  }
-  return best;
 }
 
 /**
@@ -295,23 +275,10 @@ export async function getDeviceParts(
   const colourPagesNow = lastOf(colourSeries)?.value ?? null;
 
   // Newest fit per part + colour (visits are newest first).
-  const fits = new Map<string, Visit>();
-  for (const v of visits) {
-    for (const u of v.units) {
-      for (const p of u.parts) {
-        const c = classifyPart(p.description, isColour);
-        if (!c) continue;
-        const colours: (PartColour | null)[] = isColourPart(c.part) ? c.colours : [null];
-        for (const colour of colours) {
-          const key = `${c.part}:${colour ?? ''}`;
-          if (!fits.has(key)) fits.set(key, v);
-        }
-      }
-    }
-  }
+  const fits = newestFits(visits, isColour);
 
   // Alarms per part + colour.
-  const alarms = new Map<string, Alarm[]>();
+  const alarms = new Map<string, { level: PartAlarmLevel; at: Date }[]>();
   let pmCountAt: Date | null = null;
   for (const a of alarmRows) {
     if (!a.at) continue;
@@ -320,7 +287,7 @@ export async function getDeviceParts(
     }
     const parsed = parsePartsAlarm(a.description);
     if (!parsed) continue;
-    const key = `${parsed.part}:${parsed.colour ?? ''}`;
+    const key = partKey(parsed.part, parsed.colour);
     const list = alarms.get(key) ?? [];
     list.push({ level: parsed.level, at: a.at });
     alarms.set(key, list);
@@ -349,13 +316,13 @@ export async function getDeviceParts(
   // the colour one: a colour part on a machine with a total meter but no colour meter still has one.
   const machineSeen = pagesNow !== null || visits.length > 0 || alarms.size > 0;
   const parts: PartStatusRow[] = wanted.map(({ part, colour }) => {
-    const key = `${part}:${colour ?? ''}`;
+    const key = partKey(part, colour);
     const fit = fits.get(key) ?? null;
     const all = alarms.get(key) ?? [];
     const fitDay = fit ? fit.day : null;
     // An alarm is cleared when the part was fitted on or after the alarm's day.
     // The latest alarm is the part's current state; a fit on or after its day clears it.
-    const alarm = latest(all);
+    const alarm = latestPartAlarm(all);
 
     const useColour = colour === 'C' || colour === 'M' || colour === 'Y';
     const series = useColour ? colourSeries : combined;
