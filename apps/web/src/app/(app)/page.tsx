@@ -27,15 +27,12 @@ import { deviceFilterParams, hasDeviceFilters, parseDeviceFilters } from '@/lib/
 import { formatNumber, formatRelative, pluralise } from '@/lib/format';
 import { hrefWith } from '@/lib/href';
 import { parseListState, sortSpec, stateParams, type ListState } from '@/lib/list-state';
+import { first } from '@/lib/search-params';
 
 export const metadata = { title: 'Fleet overview · MPS Dashboard' };
 
 /** Rows shown on the overview before you have to go to /devices. */
 const PREVIEW_ROWS = 8;
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 export default async function FleetOverviewPage({ searchParams }: PageProps<'/'>) {
   await requireUser();

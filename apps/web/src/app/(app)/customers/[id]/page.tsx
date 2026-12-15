@@ -40,6 +40,7 @@ import { requireUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { deviceHref } from '@/lib/device-origin';
 import { formatDate, formatNumber, pluralise } from '@/lib/format';
+import { first } from '@/lib/search-params';
 import { settingsErrorMessage } from '@/lib/settings-form';
 import { shelfErrorMessage } from '@/lib/shelf-form';
 
@@ -80,10 +81,6 @@ const CELL = 'px-4 py-3 align-middle text-[13px]';
 
 /** The per-shelf forms an `?errorFor=` can name. */
 type ShelfForm = 'holdings' | 'correct' | 'delete';
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 /** What this customer's devices get now, field by field: its override, or the default beneath it. */
 function customerHints(row: CustomerSettingsRow | undefined, d: DefaultSettings): Partial<Record<SettingsField, SettingsHint>> {

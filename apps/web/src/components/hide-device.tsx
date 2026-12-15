@@ -1,8 +1,8 @@
 'use client';
 
-import { useFormStatus } from 'react-dom';
 import { EyeOff } from 'lucide-react';
 import { hideDeviceAction, unhideDeviceAction } from '@/app/(app)/devices/[id]/actions';
+import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -90,28 +90,3 @@ export function UnhideDeviceButton({ drmsId, ...origin }: { drmsId: string } & O
   );
 }
 
-/** Inside a form so `useFormStatus` can see it submitting. */
-export function SubmitButton({
-  label,
-  pendingLabel,
-  variant = 'default',
-  size,
-}: {
-  label: string;
-  pendingLabel: string;
-  variant?: 'default' | 'outline';
-  size?: 'sm';
-}) {
-  const { pending } = useFormStatus();
-  return (
-    <Button
-      type="submit"
-      variant={variant}
-      size={size}
-      disabled={pending}
-      className={variant === 'default' ? 'bg-brand hover:bg-brand/90' : undefined}
-    >
-      {pending ? pendingLabel : label}
-    </Button>
-  );
-}

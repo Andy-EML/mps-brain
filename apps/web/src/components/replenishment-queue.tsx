@@ -42,6 +42,7 @@ import { SelfManagedSwitch } from '@/components/self-managed-switch';
 import { shelfHref } from '@/components/shelf';
 import { CreateDeviceShelfDialog } from '@/components/shelf-forms';
 import { ConsumablePill } from '@/components/shelf-pills';
+import { SubmitButton } from '@/components/submit-button';
 import { ToneBadge } from '@/components/tone-badge';
 import { ProposalYieldNote } from '@/components/yield-note';
 import { Button } from '@/components/ui/button';
@@ -681,11 +682,11 @@ function QueuedOrderActions({
           aria-label="Vantage order reference"
           className="h-8 w-48 font-mono"
         />
-        <PendingButton label="Mark ordered" pendingLabel="Saving…" />
+        <SubmitButton label="Mark ordered" pendingLabel="Saving…" />
       </form>
       <form action={returnToReviewAction}>
         {fields}
-        <PendingButton label="Back to review" pendingLabel="Moving…" variant="outline" />
+        <SubmitButton label="Back to review" pendingLabel="Moving…" variant="outline" />
       </form>
       <DeleteOrderDialog device={device} order={order} proposals={proposals} back={back} />
     </div>
@@ -740,7 +741,7 @@ function DeleteOrderDialog({
           </div>
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-            <PendingButton label="Delete order" pendingLabel="Deleting…" variant="destructive" />
+            <SubmitButton label="Delete order" pendingLabel="Deleting…" variant="destructive" />
           </DialogFooter>
         </form>
       </DialogContent>
@@ -769,28 +770,6 @@ function OrderLine({ order, proposals }: { order: QueueOrder; proposals: QueuePr
         </p>
       ) : null}
     </div>
-  );
-}
-
-function PendingButton({
-  label,
-  pendingLabel,
-  variant = 'default',
-}: {
-  label: string;
-  pendingLabel: string;
-  variant?: 'default' | 'outline' | 'destructive';
-}) {
-  const { pending } = useFormStatus();
-  return (
-    <Button
-      type="submit"
-      variant={variant}
-      disabled={pending}
-      className={variant === 'default' ? 'bg-brand hover:bg-brand/90' : undefined}
-    >
-      {pending ? pendingLabel : label}
-    </Button>
   );
 }
 

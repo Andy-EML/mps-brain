@@ -11,12 +11,9 @@ import { getDb } from '@/lib/db';
 import { CONSUMABLE_LABELS, familyCarries } from '@/lib/family-fields';
 import { familyErrorMessage } from '@/lib/family-form';
 import { formatNumber, pluralise } from '@/lib/format';
+import { first } from '@/lib/search-params';
 
 export const metadata = { title: 'Cartridge families · MPS Dashboard' };
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 /** Column heads for the yields: one letter, the full name for hover and screen readers. */
 const YIELD_HEADS: Record<ReplenishColour, string> = { black: 'K', cyan: 'C', magenta: 'M', yellow: 'Y', waste: 'W' };

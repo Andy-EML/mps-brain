@@ -1,6 +1,7 @@
 // Types only from @mps/db: the badge text is used by client components, which must not pull the
 // database client into the browser bundle.
 import type { OtherDealerInfo } from '@mps/db/queries';
+import { formText } from './form-data';
 
 /**
  * The customer page's *Other dealer* control and the badge text. Pure, so both are tested without a
@@ -25,20 +26,15 @@ export class OtherDealerFormError extends Error {
   }
 }
 
-function text(fd: FormData, name: string): string {
-  const value = fd.get(name);
-  return typeof value === 'string' ? value.trim() : '';
-}
-
 export function parseOtherDealerForm(fd: FormData): { vantageCustomerId: number; mode: OtherDealerMode; name: string | null } {
-  const id = text(fd, 'vantageCustomerId');
+  const id = formText(fd, 'vantageCustomerId');
   if (!/^\d{1,9}$/.test(id)) throw new OtherDealerFormError('That customer no longer exists. Refresh the page.');
-  const mode = text(fd, 'mode');
+  const mode = formText(fd, 'mode');
   if (mode !== 'default' && mode !== 'ours' && mode !== 'dealer') {
     throw new OtherDealerFormError('Pick who services this site.');
   }
   if (mode !== 'dealer') return { vantageCustomerId: Number(id), mode, name: null };
-  const name = text(fd, 'name');
+  const name = formText(fd, 'name');
   if (name === '') throw new OtherDealerFormError('Enter the dealer’s name.');
   if (name.length > OTHER_DEALER_NAME_MAX) {
     throw new OtherDealerFormError(`Keep the dealer’s name to ${OTHER_DEALER_NAME_MAX} characters.`);

@@ -19,14 +19,11 @@ import { getDb } from '@/lib/db';
 import { formatNumber, pluralise } from '@/lib/format';
 import { SITE_STOCK_DEFAULT_ROWS } from '@/lib/list-keep';
 import { lastPageOf, listHref, parseListState, rowsCookieName, sortSpec, stateParams } from '@/lib/list-state';
+import { first } from '@/lib/search-params';
 import { shelfErrorMessage } from '@/lib/shelf-form';
 import { importResultMessage, parseImportResult } from '@/lib/site-stock-import';
 
 export const metadata = { title: 'Site stock · MPS Dashboard' };
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 const LIST_KEY = 'site-stock';
 const DEFAULT_ROWS = SITE_STOCK_DEFAULT_ROWS;

@@ -1,5 +1,6 @@
 import { MAX_HOLDING, MAX_USED, REPLENISH_COLOURS, type ShelfConsumableCounts } from '@mps/core';
 import { SiteStockError, type SiteStockErrorCode } from '@mps/db/queries';
+import { formText } from './form-data';
 
 /**
  * Turns the site stock forms into query arguments. The forms post `shelfId`, `vantageCustomerId`,
@@ -10,14 +11,9 @@ import { SiteStockError, type SiteStockErrorCode } from '@mps/db/queries';
  * queries validate again.
  */
 
-function text(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === 'string' ? value.trim() : '';
-}
-
 /** A posted row id; a missing, stale or crafted one reads as `not_found`. */
 export function parseId(formData: FormData, name: string, what: string): number {
-  const raw = text(formData, name);
+  const raw = formText(formData, name);
   if (!/^\d{1,9}$/.test(raw)) throw new SiteStockError(`That ${what} no longer exists.`, 'not_found');
   return Number(raw);
 }
@@ -30,7 +26,7 @@ export function parseCounts(formData: FormData, prefix: 'holding' | 'used'): Par
   const out: Partial<ShelfConsumableCounts> = {};
   for (const c of REPLENISH_COLOURS) {
     if (!formData.has(`${prefix}-${c}`)) continue;
-    const raw = text(formData, `${prefix}-${c}`);
+    const raw = formText(formData, `${prefix}-${c}`);
     const value = raw === '' ? 0 : /^\d{1,6}$/.test(raw) ? Number(raw) : NaN;
     if (!Number.isInteger(value) || value > (prefix === 'holding' ? MAX_HOLDING : MAX_USED)) {
       throw new SiteStockError(

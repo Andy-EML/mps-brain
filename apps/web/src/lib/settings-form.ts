@@ -1,4 +1,5 @@
 import { SettingsError, type SettingsErrorCode, type SettingsPatch } from '@mps/db/queries';
+import { formText } from './form-data';
 
 /**
  * Turns a replenishment-settings form into a `SettingsPatch`. Shared by the device page's Edit
@@ -33,11 +34,6 @@ const THRESHOLDS: { colour: ThresholdColour; key: 'thresholdBlack' | 'thresholdC
 
 const FLAGS = ['autoReplenish', 'spareBlack', 'alertsEnabled'] as const;
 
-function text(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === 'string' ? value.trim() : '';
-}
-
 function inherit(options: ParseSettingsOptions): null {
   if (!options.allowInherit) {
     throw new SettingsError('The default settings cannot inherit from anything.', 'default_null');
@@ -58,13 +54,13 @@ export function parseSettingsForm(formData: FormData, options: ParseSettingsOpti
 
   for (const { colour, key } of THRESHOLDS) {
     if (colour !== 'black' && !options.isColour) continue;
-    const mode = text(formData, `threshold-${colour}-mode`);
+    const mode = formText(formData, `threshold-${colour}-mode`);
     if (mode === 'inherit') patch[key] = inherit(options);
-    else if (mode === 'set') patch[key] = threshold(text(formData, `threshold-${colour}`));
+    else if (mode === 'set') patch[key] = threshold(formText(formData, `threshold-${colour}`));
   }
 
   for (const key of FLAGS) {
-    const mode = text(formData, key);
+    const mode = formText(formData, key);
     if (mode === 'inherit') patch[key] = inherit(options);
     else if (mode === 'on') patch[key] = true;
     else if (mode === 'off') patch[key] = false;

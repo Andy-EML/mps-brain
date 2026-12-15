@@ -1,3 +1,5 @@
+import { formText } from './form-data';
+
 /**
  * The *Self-managed stock* switch's form: `vantageCustomerId`, `on` (`'true'` / `'false'`) and an
  * optional `note`. Pure, so it is tested without a database; the action checks the customer exists.
@@ -12,17 +14,12 @@ export type ParsedSelfManagedForm =
   | { ok: true; vantageCustomerId: number; on: boolean; note: string | null }
   | { ok: false; error: string };
 
-function text(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === 'string' ? value.trim() : '';
-}
-
 export function parseSelfManagedForm(formData: FormData): ParsedSelfManagedForm {
-  const id = text(formData, 'vantageCustomerId');
+  const id = formText(formData, 'vantageCustomerId');
   if (!/^\d{1,9}$/.test(id)) return { ok: false, error: 'That customer no longer exists. Refresh the page.' };
-  const on = text(formData, 'on');
+  const on = formText(formData, 'on');
   if (on !== 'true' && on !== 'false') return { ok: false, error: 'Something went wrong. Refresh the page and try again.' };
-  const note = text(formData, 'note');
+  const note = formText(formData, 'note');
   if (note.length > SELF_MANAGED_NOTE_MAX) {
     return { ok: false, error: `Keep the note to ${SELF_MANAGED_NOTE_MAX} characters.` };
   }

@@ -26,6 +26,7 @@ import { formatNumber, pluralise } from '@/lib/format';
 import { hideErrorMessage } from '@/lib/hide-device';
 import { DEVICES_DEFAULT_ROWS, HIDDEN_DEFAULT_ROWS } from '@/lib/device-list';
 import { lastPageOf, listHref, parseListState, rowsCookieName, sortSpec, stateParams } from '@/lib/list-state';
+import { first } from '@/lib/search-params';
 import { settingsErrorMessage } from '@/lib/settings-form';
 
 export const metadata = { title: 'Devices · MPS Dashboard' };
@@ -57,10 +58,6 @@ const EMPTY: Record<Filter, string> = {
   offline: 'DRMS has collected a meter reading in the last 24 hours for every device that has ever reported one.',
   unlinked: 'Every DRMS device is linked to Vantage equipment.',
 };
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 export default async function DevicesPage({ searchParams }: PageProps<'/devices'>) {
   await requireUser();

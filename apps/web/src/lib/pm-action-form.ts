@@ -1,5 +1,6 @@
 import { londonDay } from '@mps/core';
 import { DEFAULT_SNOOZE_DAYS, SNOOZE_DAYS, SNOOZE_NEVER, SettingsError, type DismissReason, type SnoozeChoice } from '@mps/db/queries';
+import { formText } from './form-data';
 
 /**
  * Turns the `/pm` row forms (Mark booked, Dismiss, Undo) into the arguments of `markPmBooked`,
@@ -16,11 +17,6 @@ const BOOKED_PAST_DAYS = 14;
 const PAST_BOOKED = 'The booked date cannot be more than 14 days in the past.';
 
 const REASONS: readonly string[] = ['not_now', 'declined', 'serviced_outside', 'other'] satisfies DismissReason[];
-
-function text(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === 'string' ? value.trim() : '';
-}
 
 function bad(message: string): never {
   throw new SettingsError(message, 'invalid_pm_action');
@@ -47,15 +43,15 @@ export interface BookedForm {
 }
 
 export function parseBookedForm(formData: FormData, now: Date = new Date()): BookedForm {
-  const vantageEquipmentId = id(text(formData, 'vantageEquipmentId'), 'The machine');
-  const bookedFor = day(text(formData, 'bookedFor'));
+  const vantageEquipmentId = id(formText(formData, 'vantageEquipmentId'), 'The machine');
+  const bookedFor = day(formText(formData, 'bookedFor'));
   if (bookedFor && bookedFor.getTime() < new Date(`${londonDay(now)}T00:00:00Z`).getTime() - BOOKED_PAST_DAYS * 86_400_000) {
     bad(PAST_BOOKED);
   }
   return {
     vantageEquipmentId,
     bookedFor,
-    reference: text(formData, 'reference') || null,
+    reference: formText(formData, 'reference') || null,
   };
 }
 
@@ -69,21 +65,21 @@ export interface DismissForm {
 }
 
 export function parseDismissForm(formData: FormData, now: Date = new Date()): DismissForm {
-  const vantageEquipmentId = id(text(formData, 'vantageEquipmentId'), 'The machine');
-  const reasonRaw = text(formData, 'reason');
+  const vantageEquipmentId = id(formText(formData, 'vantageEquipmentId'), 'The machine');
+  const reasonRaw = formText(formData, 'reason');
   if (!REASONS.includes(reasonRaw)) bad('Pick a reason for dismissing this machine.');
   const reason = reasonRaw as DismissReason;
-  const note = text(formData, 'note') || null;
+  const note = formText(formData, 'note') || null;
   if (reason === 'other' && note === null) bad('Add a note when the reason is Other.');
 
   if (reason === 'serviced_outside') {
     const today = londonDay(now);
-    const servicedOn = day(text(formData, 'servicedOn')) ?? new Date(`${today}T00:00:00Z`);
+    const servicedOn = day(formText(formData, 'servicedOn')) ?? new Date(`${today}T00:00:00Z`);
     if (servicedOn.toISOString().slice(0, 10) > today) bad('The service date cannot be in the future.');
     return { vantageEquipmentId, reason, note, snoozeDays: undefined, servicedOn };
   }
 
-  const snoozeRaw = text(formData, 'snoozeDays');
+  const snoozeRaw = formText(formData, 'snoozeDays');
   if (snoozeRaw === SNOOZE_NEVER) return { vantageEquipmentId, reason, note, snoozeDays: SNOOZE_NEVER, servicedOn: null };
   const snoozeDays = snoozeRaw === '' ? DEFAULT_SNOOZE_DAYS : Number(snoozeRaw);
   if (!(SNOOZE_DAYS as readonly number[]).includes(snoozeDays)) bad('Snooze for 30, 90 or 180 days, or never.');
@@ -92,8 +88,8 @@ export function parseDismissForm(formData: FormData, now: Date = new Date()): Di
 
 export function parseUndoForm(formData: FormData): { actionId: number; vantageEquipmentId: number } {
   return {
-    actionId: id(text(formData, 'actionId'), 'The action'),
-    vantageEquipmentId: id(text(formData, 'vantageEquipmentId'), 'The machine'),
+    actionId: id(formText(formData, 'actionId'), 'The action'),
+    vantageEquipmentId: id(formText(formData, 'vantageEquipmentId'), 'The machine'),
   };
 }
 

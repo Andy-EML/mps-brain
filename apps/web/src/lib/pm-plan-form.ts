@@ -1,4 +1,5 @@
 import { SettingsError } from '@mps/db/queries';
+import { formTextOrNull } from './form-data';
 
 /**
  * The `/pm` row's planner forms (Priority star, When in area / Back to Due, Add to plan, Mark as
@@ -15,28 +16,25 @@ export interface PlanForm {
   vantageCustomerId: number | null;
 }
 
-function text(formData: FormData, name: string): string | null {
-  const value = formData.get(name);
-  return typeof value === 'string' ? value.trim() : null;
-}
-
-function bad(): never {
+/** Refuses a PM row or planner form. */
+export function badPmForm(): never {
   throw new SettingsError('That PM action is not valid — check the form and try again.', 'invalid_pm_action');
 }
 
-function id(raw: string | null): number {
-  if (raw === null || !/^\d{1,10}$/.test(raw) || Number(raw) < 1) bad();
+/** A posted row id: digits only, at least 1. */
+export function pmFormId(raw: string | null): number {
+  if (raw === null || !/^\d{1,10}$/.test(raw) || Number(raw) < 1) badPmForm();
   return Number(raw);
 }
 
 export function parsePlanForm(formData: FormData): PlanForm {
-  const vantageEquipmentId = id(text(formData, 'vantageEquipmentId'));
-  const onRaw = text(formData, 'on');
-  if (onRaw !== null && onRaw !== 'true' && onRaw !== 'false') bad();
-  const customerRaw = text(formData, 'vantageCustomerId');
+  const vantageEquipmentId = pmFormId(formTextOrNull(formData, 'vantageEquipmentId'));
+  const onRaw = formTextOrNull(formData, 'on');
+  if (onRaw !== null && onRaw !== 'true' && onRaw !== 'false') badPmForm();
+  const customerRaw = formTextOrNull(formData, 'vantageCustomerId');
   return {
     vantageEquipmentId,
     on: onRaw === null ? null : onRaw === 'true',
-    vantageCustomerId: customerRaw === null ? null : id(customerRaw),
+    vantageCustomerId: customerRaw === null ? null : pmFormId(customerRaw),
   };
 }

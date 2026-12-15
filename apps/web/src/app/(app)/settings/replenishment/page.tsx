@@ -10,14 +10,11 @@ import { SettingsTabs } from '@/components/settings-tabs';
 import { requireUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { formatDate, formatNumber, pluralise } from '@/lib/format';
+import { first } from '@/lib/search-params';
 import { settingsErrorMessage } from '@/lib/settings-form';
 import { updateCustomerAction, updateDefaultsAction } from './actions';
 
 export const metadata = { title: 'Replenishment settings · MPS Dashboard' };
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 const FIELDS: SettingsField[] = ['black', 'cyan', 'magenta', 'yellow', 'autoReplenish', 'spareBlack', 'alertsEnabled'];
 

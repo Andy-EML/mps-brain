@@ -32,8 +32,8 @@ import { CopyText } from '@/components/copy-text';
 import { DismissFields } from '@/components/pm-dismiss-fields';
 import { LazyCustomerContact } from '@/components/lazy-customer-contact';
 import { LazyPartsPanel } from '@/components/lazy-parts-panel';
+import { SubmitButton } from '@/components/submit-button';
 import { ToneBadge } from '@/components/tone-badge';
-import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { deviceHref } from '@/lib/device-origin';
@@ -325,9 +325,7 @@ function MarkOurs({ row: r, back }: { row: PmRowData; back: string }) {
       <PlanFields id={r.vantageEquipmentId} back={back} />
       {r.customerId !== null ? <input type="hidden" name="vantageCustomerId" value={r.customerId} /> : null}
       <span className="text-[12px] text-muted-foreground">{r.otherDealer.dealer ?? 'Other dealer'}</span>
-      <SubmitButton variant="outline" pendingText="Saving…">
-        Mark as ours
-      </SubmitButton>
+      <SubmitButton label="Mark as ours" variant="outline" pendingLabel="Saving…" size="sm" className="h-9 px-3" />
     </form>
   );
 }
@@ -357,9 +355,7 @@ function Panel({
             <input type="hidden" name="actionId" value={r.action.id} />
             <input type="hidden" name="vantageEquipmentId" value={r.vantageEquipmentId} />
             <input type="hidden" name="return" value={back} />
-            <SubmitButton variant="outline" pendingText="Undoing…">
-              Undo
-            </SubmitButton>
+            <SubmitButton label="Undo" variant="outline" pendingLabel="Undoing…" size="sm" className="h-9 px-3" />
           </form>
         </div>
       ) : null}
@@ -427,7 +423,7 @@ function BookedForm({ vantageEquipmentId, back }: { vantageEquipmentId: number; 
           </label>
           <Input id={refId} name="reference" maxLength={100} placeholder="W123456" className="h-9 w-44" />
         </div>
-        <SubmitButton pendingText="Saving…">Mark booked</SubmitButton>
+        <SubmitButton label="Mark booked" pendingLabel="Saving…" size="sm" className="h-9 px-3" />
       </div>
     </form>
   );
@@ -443,34 +439,10 @@ function DismissForm({ vantageEquipmentId, back, today }: { vantageEquipmentId: 
         idPrefix={`pm-dismiss-${vantageEquipmentId}`}
         today={today}
         footer={
-          <SubmitButton variant="outline" pendingText="Saving…">
-            Dismiss
-          </SubmitButton>
+          <SubmitButton label="Dismiss" variant="outline" pendingLabel="Saving…" size="sm" className="h-9 px-3" />
         }
       />
     </form>
   );
 }
 
-function SubmitButton({
-  children,
-  pendingText,
-  variant = 'default',
-}: {
-  children: React.ReactNode;
-  pendingText: string;
-  variant?: 'default' | 'outline';
-}) {
-  const { pending } = useFormStatus();
-  return (
-    <Button
-      type="submit"
-      size="sm"
-      variant={variant}
-      disabled={pending}
-      className={cn('h-9 px-3', variant === 'default' && 'bg-brand hover:bg-brand/90')}
-    >
-      {pending ? pendingText : children}
-    </Button>
-  );
-}

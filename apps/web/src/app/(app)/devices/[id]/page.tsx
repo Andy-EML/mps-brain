@@ -64,6 +64,7 @@ import { devicePageHref, resolveDeviceOrigin } from '@/lib/device-origin';
 import { formatDate, formatDateTime, formatNumber, formatRelative, pluralise } from '@/lib/format';
 import { hideErrorMessage } from '@/lib/hide-device';
 import { hrefWith } from '@/lib/href';
+import { first } from '@/lib/search-params';
 import { settingsErrorMessage } from '@/lib/settings-form';
 import { shelfErrorMessage } from '@/lib/shelf-form';
 
@@ -102,10 +103,6 @@ const LINK_METHOD: Record<string, string> = {
   serial: 'Serial match',
   manual: 'Linked by hand',
 };
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 /**
  * The "No meter reading since …" banner, with Task 8's acknowledge action wired into it.

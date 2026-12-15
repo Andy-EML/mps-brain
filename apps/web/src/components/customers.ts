@@ -1,6 +1,7 @@
 import type { CustomerTab, SelfManagedSource } from '@mps/db/queries';
 import { hrefWith } from '../lib/href';
 import { safeReturnPath } from '../lib/device-origin';
+import { first } from '../lib/search-params';
 import type { Tone } from './toner';
 
 /**
@@ -27,10 +28,6 @@ export interface CustomerSearchParams {
 }
 
 type RawParams = Record<string, string | string[] | undefined>;
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 function isCustomerTab(value: string | undefined): value is CustomerTab {
   return CUSTOMER_TABS.some((t) => t.value === value);

@@ -33,6 +33,7 @@ import {
   stateParams,
   type ListState,
 } from '@/lib/list-state';
+import { first } from '@/lib/search-params';
 
 export const metadata = { title: 'Toner orders · MPS Dashboard' };
 
@@ -48,10 +49,6 @@ const SORT_CHOICES: readonly { key: QueueSortKey; label: string }[] = [
   { key: 'customer', label: 'Customer' },
   { key: 'device', label: 'Device' },
 ];
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 export default async function OrdersPage({ searchParams }: PageProps<'/orders'>) {
   // First statement: the (app) layout's own requireUser() does not gate this page, because Next

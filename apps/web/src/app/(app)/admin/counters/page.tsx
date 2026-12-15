@@ -9,6 +9,7 @@ import { requireAdmin } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { formatNumber, pluralise } from '@/lib/format';
 import { applyDefaultCountersAction } from '@/app/(app)/admin/actions';
+import { first } from '@/lib/search-params';
 
 export const metadata = { title: 'Counter names · Admin · MPS Dashboard' };
 
@@ -22,10 +23,6 @@ const EMPTY: Record<CounterFilter, string> = {
   other: 'No counter is parked as “other”.',
   unset: 'Every counter name has a category.',
 };
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 export default async function AdminCountersPage({ searchParams }: PageProps<'/admin/counters'>) {
   // First statement — a server action and an admin page are both public endpoints until this runs.

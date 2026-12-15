@@ -19,6 +19,7 @@ import {
 import { requireUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { deviceFilterParams, parseDeviceFilters, type DeviceFilters } from '@/lib/device-filters';
+import { formText } from '@/lib/form-data';
 import { hideErrorMessage } from '@/lib/hide-device';
 import { DEVICES_DEFAULT_ROWS, HIDDEN_DEFAULT_ROWS } from '@/lib/device-list';
 import { hrefWith } from '@/lib/href';
@@ -63,11 +64,6 @@ class TooManyDevices extends Error {
   readonly code = 'too_many';
 }
 
-function text(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === 'string' ? value.trim() : '';
-}
-
 interface ListView {
   search: string | undefined;
   filter: NonNullable<DeviceListOptions['filter']>;
@@ -79,7 +75,7 @@ interface ListView {
 
 /** The posted sort/dir/rows, re-validated (an unknown sort or page size is dropped, not echoed). */
 function postedListParams(formData: FormData, sortKeys: readonly string[], defaultRows: number) {
-  const state = parseListState((name) => text(formData, name) || undefined, {
+  const state = parseListState((name) => formText(formData, name) || undefined, {
     listKey: 'posted',
     defaultRows,
     sortKeys,
@@ -89,13 +85,13 @@ function postedListParams(formData: FormData, sortKeys: readonly string[], defau
 
 /** The list view the bar was used from, validated, so the redirect goes back to exactly it. */
 function listView(formData: FormData): ListView {
-  const requested = text(formData, 'filter');
+  const requested = formText(formData, 'filter');
   const filter = FILTERS.find((f) => f === requested) ?? 'all';
-  const page = Number.parseInt(text(formData, 'page'), 10);
+  const page = Number.parseInt(formText(formData, 'page'), 10);
   return {
-    search: text(formData, 'search') || undefined,
+    search: formText(formData, 'search') || undefined,
     filter,
-    filters: parseDeviceFilters((name) => text(formData, name) || undefined),
+    filters: parseDeviceFilters((name) => formText(formData, name) || undefined),
     page: Number.isInteger(page) && page > 1 ? page : 1,
     listParams: postedListParams(formData, DEVICE_SORT_KEYS, DEVICES_DEFAULT_ROWS),
   };
@@ -115,7 +111,7 @@ function listHref(view: ListView, extra: Record<string, string | number>): strin
 
 /** The selected DRMS ids, deduplicated. Explicit ids may include ones that no longer exist. */
 async function selectedIds(formData: FormData, view: ListView): Promise<string[]> {
-  if (text(formData, 'mode') === 'matching') {
+  if (formText(formData, 'mode') === 'matching') {
     const { drmsIds } = await resolveDeviceSelection(getDb(), {
       search: view.search,
       filter: view.filter,
@@ -257,7 +253,7 @@ export async function bulkHideAction(formData: FormData): Promise<void> {
   let hidden: number;
   try {
     const ids = await selectedIds(formData, view);
-    ({ hidden } = await hideDevices(getDb(), { drmsIds: ids, userId: user.userId, reason: text(formData, 'reason') }));
+    ({ hidden } = await hideDevices(getDb(), { drmsIds: ids, userId: user.userId, reason: formText(formData, 'reason') }));
   } catch (err) {
     if (err instanceof HideError || err instanceof TooManyDevices) redirect(listHref(view, { hideError: err.code }));
     throw err;
@@ -273,9 +269,9 @@ export async function bulkHideAction(formData: FormData): Promise<void> {
  */
 export async function unhideFromListAction(formData: FormData): Promise<void> {
   const user = await requireUser();
-  const drmsId = text(formData, 'drmsId');
-  const search = text(formData, 'search') || undefined;
-  const page = Number.parseInt(text(formData, 'page'), 10);
+  const drmsId = formText(formData, 'drmsId');
+  const search = formText(formData, 'search') || undefined;
+  const page = Number.parseInt(formText(formData, 'page'), 10);
   const listParams = postedListParams(formData, HIDDEN_SORT_KEYS, HIDDEN_DEFAULT_ROWS);
   const back = (extra: Record<string, string | number>) =>
     hrefWith('/devices', {

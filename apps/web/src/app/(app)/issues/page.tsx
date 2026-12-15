@@ -11,6 +11,7 @@ import { requireUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { formatNumber, pluralise } from '@/lib/format';
 import { lastPageOf, listHref, parseListState, rowsCookieName, sortSpec, stateParams } from '@/lib/list-state';
+import { first } from '@/lib/search-params';
 
 export const metadata = { title: 'Link issues · MPS Dashboard' };
 
@@ -28,10 +29,6 @@ type Status = (typeof STATUSES)[number]['value'];
 
 /** The tab a bare `/issues` shows: everything except the ~1,000 expected `no_match_vantage` rows. */
 const DEFAULT_TYPE = 'attention';
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 export default async function IssuesPage({ searchParams }: PageProps<'/issues'>) {
   // First statement, before anything else touches the request: the (app) layout's own

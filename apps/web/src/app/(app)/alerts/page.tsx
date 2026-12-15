@@ -12,6 +12,7 @@ import { getDb } from '@/lib/db';
 import { formatNumber, pluralise } from '@/lib/format';
 import { ALERTS_DEFAULT_ROWS } from '@/lib/list-keep';
 import { lastPageOf, listHref, parseListState, rowsCookieName, sortSpec, stateParams } from '@/lib/list-state';
+import { first } from '@/lib/search-params';
 
 export const metadata = { title: 'Alerts · MPS Dashboard' };
 
@@ -26,10 +27,6 @@ const TABS = [
 ] as const satisfies readonly { value: AlertStatus; label: string }[];
 
 const DEFAULT_STATUS: AlertStatus = 'open';
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 /** An empty tab should read as an answer, not as a failure. */
 const EMPTY: Record<AlertStatus, string> = {

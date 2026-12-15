@@ -15,6 +15,7 @@ import {
 import { CopyText } from '@/components/copy-text';
 import { customerMatchBadge, registrationStatusBadge, retryConfirmText } from '@/components/registrations';
 import { SortableTh, type SortContext } from '@/components/sort-header';
+import { SubmitButton } from '@/components/submit-button';
 import { ToneBadge } from '@/components/tone-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -337,7 +338,7 @@ function FailedCells({ row, back }: { row: RegistrationRow; back?: string }) {
           <input type="hidden" name="id" value={row.id} />
           <input type="hidden" name="tab" value="failed" />
           <BackField back={back} />
-          <PendingButton label="Retry" pendingLabel="Queueing…" confirm={retryConfirmText(row)} />
+          <SubmitButton label="Retry" pendingLabel="Queueing…" confirm={retryConfirmText(row)} size="sm" />
         </form>
       </td>
     </>
@@ -356,38 +357,10 @@ function RejectedCells({ row, back }: { row: RegistrationRow; back?: string }) {
           <input type="hidden" name="id" value={row.id} />
           <input type="hidden" name="tab" value="rejected" />
           <BackField back={back} />
-          <PendingButton label="Back to approval" pendingLabel="Saving…" variant="outline" />
+          <SubmitButton label="Back to approval" pendingLabel="Saving…" variant="outline" size="sm" />
         </form>
       </td>
     </>
   );
 }
 
-function PendingButton({
-  label,
-  pendingLabel,
-  variant = 'default',
-  confirm,
-}: {
-  label: string;
-  pendingLabel: string;
-  variant?: 'default' | 'outline';
-  /** Asked with the browser's confirm before submitting. */
-  confirm?: string;
-}) {
-  const { pending } = useFormStatus();
-  return (
-    <Button
-      type="submit"
-      size="sm"
-      variant={variant}
-      disabled={pending}
-      className={variant === 'default' ? 'bg-brand hover:bg-brand/90' : undefined}
-      onClick={(e) => {
-        if (confirm && !window.confirm(confirm)) e.preventDefault();
-      }}
-    >
-      {pending ? pendingLabel : label}
-    </Button>
-  );
-}

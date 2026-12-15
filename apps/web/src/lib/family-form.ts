@@ -1,6 +1,7 @@
 import { PART_LIFE_KEYS, REPLENISH_COLOURS, type PartLives, type ReplenishColour } from '@mps/core';
 import { SiteStockError, type SaveFamilyArgs, type SiteStockErrorCode } from '@mps/db/queries';
 import { familyCarries, parseModels } from './family-fields';
+import { formText } from './form-data';
 
 /**
  * Turns the cartridge-family dialog's form into `saveFamily` arguments (all but `userId`, which
@@ -34,14 +35,9 @@ export function parseYield(raw: string): number | null {
   return Number(text);
 }
 
-function text(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === 'string' ? value.trim() : '';
-}
-
 /** The posted `id`: undefined for a new family; a stale or crafted one is `not_found`. */
 export function parseFamilyId(formData: FormData): number | undefined {
-  const raw = text(formData, 'id');
+  const raw = formText(formData, 'id');
   if (raw === '') return undefined;
   if (!/^\d{1,9}$/.test(raw)) throw new SiteStockError('That family no longer exists.', 'not_found');
   return Number(raw);
@@ -77,7 +73,7 @@ export type ParsedFamilyForm = Omit<SaveFamilyArgs, 'userId' | 'now'> & {
 function parseLives(formData: FormData, prefix: string, isColour: boolean): PartLives {
   const lives = {} as PartLives;
   for (const k of PART_LIFE_KEYS) {
-    lives[k] = !isColour && (k === 'drumCmy' || k === 'developerCmy') ? null : parsePartLife(text(formData, `${prefix}${k}`));
+    lives[k] = !isColour && (k === 'drumCmy' || k === 'developerCmy') ? null : parsePartLife(formText(formData, `${prefix}${k}`));
   }
   return lives;
 }
@@ -87,7 +83,7 @@ function parseModelPartLives(formData: FormData, isColour: boolean): { model: st
   const rows: { index: number; model: string }[] = [];
   for (const key of new Set(formData.keys())) {
     const match = /^model-life-(\d{1,4})-model$/.exec(key);
-    if (match) rows.push({ index: Number(match[1]), model: text(formData, key) });
+    if (match) rows.push({ index: Number(match[1]), model: formText(formData, key) });
   }
   rows.sort((a, b) => a.index - b.index);
   const seen = new Set<string>();
@@ -101,14 +97,14 @@ function parseModelPartLives(formData: FormData, isColour: boolean): { model: st
 }
 
 export function parseFamilyForm(formData: FormData): ParsedFamilyForm {
-  const isColour = text(formData, 'kind') !== 'mono';
+  const isColour = formText(formData, 'kind') !== 'mono';
   const chips = formData.getAll('model').filter((v): v is string => typeof v === 'string');
-  const models = parseModels([...chips, text(formData, 'modelsText')].join('\n'));
+  const models = parseModels([...chips, formText(formData, 'modelsText')].join('\n'));
 
   const ratedYield: Partial<Record<ReplenishColour, number | null>> = {};
   for (const c of REPLENISH_COLOURS) {
     // A mono family's cyan/magenta/yellow are cleared whatever the form says.
-    ratedYield[c] = familyCarries(isColour, c) ? parseYield(text(formData, `yield-${c}`)) : null;
+    ratedYield[c] = familyCarries(isColour, c) ? parseYield(formText(formData, `yield-${c}`)) : null;
   }
 
   // A mono family has no colour drums or developers, so those lives are cleared whatever the form says.
@@ -118,12 +114,12 @@ export function parseFamilyForm(formData: FormData): ParsedFamilyForm {
   const id = parseFamilyId(formData);
   return {
     ...(id === undefined ? {} : { id }),
-    name: text(formData, 'name'),
+    name: formText(formData, 'name'),
     isColour,
     models,
     ratedYield,
-    notes: text(formData, 'notes'),
-    pmIntervalPages: parsePmInterval(text(formData, 'pmInterval')),
+    notes: formText(formData, 'notes'),
+    pmIntervalPages: parsePmInterval(formText(formData, 'pmInterval')),
     partLives,
     modelPartLives,
   };

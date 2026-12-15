@@ -18,6 +18,7 @@ import { deviceHref } from '@/lib/device-origin';
 import { formatDate, formatNumber, pluralise } from '@/lib/format';
 import { TONER_YIELD_DEFAULT_ROWS } from '@/lib/list-keep';
 import { lastPageOf, listHref, parseListState, rowsCookieName, sortSpec } from '@/lib/list-state';
+import { first } from '@/lib/search-params';
 
 export const metadata = { title: 'Toner yield · MPS Dashboard' };
 
@@ -27,10 +28,6 @@ const BASE = '/orders/yield';
 
 const HEAD = 'px-5 py-2.5 text-left text-[11px] font-medium tracking-wider text-muted-foreground uppercase whitespace-nowrap';
 const CELL = 'px-5 py-3 align-top text-[13px]';
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 /**
  * `/orders/yield`: every linked device and colour whose cartridges average under 70% of the rated

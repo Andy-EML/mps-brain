@@ -1,13 +1,13 @@
 'use client';
 
 import { useId, useState, type KeyboardEvent } from 'react';
-import { useFormStatus } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { ChevronRight, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { PART_LIFE_KEYS, PART_LIFE_LABELS, REPLENISH_COLOURS, type PartLifeKey, type PartLives, type ReplenishColour } from '@mps/core';
 import type { FamilySummary } from '@mps/db/queries';
 import { cn } from 'cn';
 import { deleteFamilyAction, saveFamilyAction } from '@/app/(app)/settings/cartridge-families/actions';
+import { FormError, SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -39,28 +39,6 @@ function clearError(router: ReturnType<typeof useRouter>) {
     url.searchParams.delete('errorFor');
     router.replace(`${url.pathname}${url.search}`, { scroll: false });
   }
-}
-
-function FormError({ error }: { error?: string | null }) {
-  return error ? (
-    <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-      {error}
-    </p>
-  ) : null;
-}
-
-function SubmitButton({ label, pendingLabel, destructive }: { label: string; pendingLabel: string; destructive?: boolean }) {
-  const { pending } = useFormStatus();
-  return (
-    <Button
-      type="submit"
-      disabled={pending}
-      variant={destructive ? 'destructive' : 'default'}
-      className={destructive ? undefined : 'bg-brand hover:bg-brand/90'}
-    >
-      {pending ? pendingLabel : label}
-    </Button>
-  );
 }
 
 interface FamilyState {
@@ -483,7 +461,7 @@ export function DeleteFamilyDialog({ family, error }: DeleteFamilyDialogProps) {
           <input type="hidden" name="id" value={family.id} />
           <FormError error={error} />
           <DialogFooter>
-            <SubmitButton label="Delete family" pendingLabel="Deleting…" destructive />
+            <SubmitButton label="Delete family" pendingLabel="Deleting…" variant="destructive" />
           </DialogFooter>
         </form>
       </DialogContent>

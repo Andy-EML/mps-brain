@@ -1,4 +1,6 @@
-import { SettingsError, type BoardCard, type BoardColumn, type LeftDueReason } from '@mps/db/queries';
+import type { BoardCard, BoardColumn, LeftDueReason } from '@mps/db/queries';
+import { formTextOrNull } from './form-data';
+import { badPmForm, pmFormId } from './pm-plan-form';
 
 /**
  * The `/pm/planner` board's forms (Move to…, Remove) and display helpers. Pure. A refusal throws
@@ -13,32 +15,18 @@ const MOVABLE: readonly string[] = ['to_plan', 'asked'] satisfies MovableColumn[
 const NOTE_MAX = 500;
 const PLANNER = '/pm/planner';
 
-function text(formData: FormData, name: string): string | null {
-  const value = formData.get(name);
-  return typeof value === 'string' ? value.trim() : null;
-}
-
-function bad(): never {
-  throw new SettingsError('That PM action is not valid — check the form and try again.', 'invalid_pm_action');
-}
-
-function id(raw: string | null): number {
-  if (raw === null || !/^\d{1,10}$/.test(raw) || Number(raw) < 1) bad();
-  return Number(raw);
-}
-
 /** Move to… : `vantageEquipmentId`, `to` (`to_plan` / `asked`), `note` (optional, blank -> null, at most 500). */
 export function parseMoveForm(fd: FormData): { vantageEquipmentId: number; to: MovableColumn; note: string | null } {
-  const vantageEquipmentId = id(text(fd, 'vantageEquipmentId'));
-  const to = text(fd, 'to');
-  if (to === null || !MOVABLE.includes(to)) bad();
-  const note = text(fd, 'note') || null;
-  if (note !== null && note.length > NOTE_MAX) bad();
+  const vantageEquipmentId = pmFormId(formTextOrNull(fd, 'vantageEquipmentId'));
+  const to = formTextOrNull(fd, 'to');
+  if (to === null || !MOVABLE.includes(to)) badPmForm();
+  const note = formTextOrNull(fd, 'note') || null;
+  if (note !== null && note.length > NOTE_MAX) badPmForm();
   return { vantageEquipmentId, to: to as MovableColumn, note };
 }
 
 export function parseRemoveForm(fd: FormData): { vantageEquipmentId: number } {
-  return { vantageEquipmentId: id(text(fd, 'vantageEquipmentId')) };
+  return { vantageEquipmentId: pmFormId(formTextOrNull(fd, 'vantageEquipmentId')) };
 }
 
 /** A throwaway origin to resolve the posted path against; never shown or followed. */

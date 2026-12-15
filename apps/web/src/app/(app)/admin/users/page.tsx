@@ -7,12 +7,9 @@ import { UserTable } from '@/components/user-table';
 import { requireAdmin } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { formatNumber, pluralise } from '@/lib/format';
+import { first } from '@/lib/search-params';
 
 export const metadata = { title: 'Users · Admin · MPS Dashboard' };
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 /**
  * `?error=` carries a code, never a sentence: the wording is looked up here, so a crafted link

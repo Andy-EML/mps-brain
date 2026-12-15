@@ -1,4 +1,5 @@
 import { SettingsError, type PlannerSettings, type PmPatch } from '@mps/db/queries';
+import { formText } from './form-data';
 import type { PlannerFormValues } from './planner-settings-state';
 
 /**
@@ -15,14 +16,9 @@ function bad(message: string): never {
   throw new SettingsError(message, 'invalid_planner_setting');
 }
 
-function text(fd: FormData, name: string): string {
-  const value = fd.get(name);
-  return typeof value === 'string' ? value.trim() : '';
-}
-
 /** Digits only (`10`); anything else (`ten`, `2.5`, `1e1`, `-3`, blank) is refused. */
 function whole(fd: FormData, name: string, label: string): number {
-  const raw = text(fd, name);
+  const raw = formText(fd, name);
   if (!/^\d{1,4}$/.test(raw)) bad(`${label} must be a whole number.`);
   return Number(raw);
 }
@@ -57,13 +53,13 @@ export function formatPatches(p: PmPatch[]): string {
 }
 
 export function parsePlannerSettingsForm(fd: FormData): PlannerSettings {
-  const dealer = (name: string): string | null => text(fd, name) || null;
+  const dealer = (name: string): string | null => formText(fd, name) || null;
   return {
     regionDealers: { ireland: dealer('irelandDealer'), scotland: dealer('scotlandDealer'), channel_islands: dealer('channelIslandsDealer') },
     nearMiles: whole(fd, 'nearMiles', 'Near distance'),
     doneRetentionDays: whole(fd, 'doneRetentionDays', 'Done retention'),
     askedStaleDays: whole(fd, 'askedStaleDays', 'Asked-engineer warning'),
-    patches: parsePatches(text(fd, 'patches')),
+    patches: parsePatches(formText(fd, 'patches')),
   };
 }
 

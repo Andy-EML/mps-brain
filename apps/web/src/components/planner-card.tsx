@@ -9,6 +9,7 @@ import type { BoardCard } from '@mps/db/queries';
 import { cn } from 'cn';
 import { bookCardAction, moveCardAction, removeCardAction, togglePriorityPlannerAction, unbookCardAction } from '@/app/(app)/pm/planner/actions';
 import { statusLabel, statusTone } from '@/components/pm-status';
+import { SubmitButton } from '@/components/submit-button';
 import { ToneBadge } from '@/components/tone-badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -184,9 +185,7 @@ export function PlannerCard({ card: c, back, badge, customerLink, deviceLink, er
       {c.leftDue !== null ? (
         <form action={removeCardAction} className="mt-2">
           <CardFields id={id} back={back} />
-          <SubmitButton variant="outline" pendingText="Removing…" ariaLabel={machineActionLabel('Remove', c.customerName, c.serial)}>
-            Remove
-          </SubmitButton>
+          <SubmitButton label="Remove" variant="outline" pendingLabel="Removing…" ariaLabel={machineActionLabel('Remove', c.customerName, c.serial)} size="sm" className="h-9 px-3" />
         </form>
       ) : null}
 
@@ -229,7 +228,7 @@ function BookForm({ id, back, onCancel }: { id: number; back: string; onCancel: 
           <Input id={`${uid}-ref`} name="reference" maxLength={100} placeholder="W123456" className="h-9" />
         </div>
         <div className="flex gap-2">
-          <SubmitButton pendingText="Saving…">Mark booked</SubmitButton>
+          <SubmitButton label="Mark booked" pendingLabel="Saving…" size="sm" className="h-9 px-3" />
           <Button type="button" size="sm" variant="ghost" className="h-9" onClick={onCancel}>
             Cancel
           </Button>
@@ -271,7 +270,7 @@ function NoteForm({
         className="w-full rounded-lg border border-input bg-card px-2.5 py-1.5 text-[13px] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
       />
       <div className="mt-2 flex gap-2">
-        <SubmitButton pendingText="Saving…">Save note</SubmitButton>
+        <SubmitButton label="Save note" pendingLabel="Saving…" size="sm" className="h-9 px-3" />
         <Button type="button" size="sm" variant="ghost" className="h-9" onClick={onCancel}>
           Cancel
         </Button>
@@ -299,28 +298,3 @@ function StarButton({ pressed, label }: { pressed: boolean; label: string }) {
   );
 }
 
-function SubmitButton({
-  children,
-  pendingText,
-  variant = 'default',
-  ariaLabel,
-}: {
-  children: React.ReactNode;
-  pendingText: string;
-  variant?: 'default' | 'outline';
-  ariaLabel?: string;
-}) {
-  const { pending } = useFormStatus();
-  return (
-    <Button
-      type="submit"
-      size="sm"
-      variant={variant}
-      aria-label={ariaLabel}
-      disabled={pending}
-      className={cn('h-9 px-3', variant === 'default' && 'bg-brand hover:bg-brand/90')}
-    >
-      {pending ? pendingText : children}
-    </Button>
-  );
-}

@@ -1,7 +1,6 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { useFormStatus } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { Boxes, Minus, Pencil, Plus, Trash2 } from 'lucide-react';
 import { MAX_HOLDING, MAX_USED, type ReplenishColour, type ShelfConsumableCounts } from '@mps/core';
@@ -19,6 +18,7 @@ import { CustomerSearch, PickedCustomer, useCustomerSearch } from '@/components/
 import { OriginFields, type Origin } from '@/components/hide-device';
 import { pillState, shelfColours } from '@/components/shelf';
 import { ConsumablePill } from '@/components/shelf-pills';
+import { FormError, SubmitButton } from '@/components/submit-button';
 import { ToneBadge } from '@/components/tone-badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -48,38 +48,6 @@ function clearError(router: ReturnType<typeof useRouter>) {
     url.searchParams.delete('reset');
     router.replace(`${url.pathname}${url.search}`, { scroll: false });
   }
-}
-
-function FormError({ error }: { error?: string | null }) {
-  return error ? (
-    <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-      {error}
-    </p>
-  ) : null;
-}
-
-function SubmitButton({
-  label,
-  pendingLabel,
-  destructive,
-  disabled,
-}: {
-  label: string;
-  pendingLabel: string;
-  destructive?: boolean;
-  disabled?: boolean;
-}) {
-  const { pending } = useFormStatus();
-  return (
-    <Button
-      type="submit"
-      disabled={pending || disabled}
-      variant={destructive ? 'destructive' : 'default'}
-      className={destructive ? undefined : 'bg-brand hover:bg-brand/90'}
-    >
-      {pending ? pendingLabel : label}
-    </Button>
-  );
 }
 
 /**
@@ -505,7 +473,7 @@ export function DeleteShelfDialog({ shelfId, name, liveTopUp, error, returnTo, b
           <ReturnField returnTo={returnTo} back={back} />
           <FormError error={error} />
           <DialogFooter>
-            <SubmitButton label="Delete shelf" pendingLabel="Deleting…" destructive />
+            <SubmitButton label="Delete shelf" pendingLabel="Deleting…" variant="destructive" />
           </DialogFooter>
         </form>
       </DialogContent>

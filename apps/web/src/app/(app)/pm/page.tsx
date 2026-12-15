@@ -35,6 +35,7 @@ import {
   type PmFacet,
   type PmFacetSelection,
 } from '@/lib/pm-facets';
+import { first } from '@/lib/search-params';
 import {
   PM_STATUSES,
   applyPmView,
@@ -95,8 +96,6 @@ function filterParams(f: PmFilters): QueryParams {
     ...f.facets,
   };
 }
-
-const first = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
 
 /**
  * `/pm`: machines on an active contract with their meter-driven preventive-maintenance state, as

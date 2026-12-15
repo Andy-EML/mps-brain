@@ -26,6 +26,7 @@ import { requireUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { deviceHref } from '@/lib/device-origin';
 import { formatDateTime, formatNumber, pluralise } from '@/lib/format';
+import { first } from '@/lib/search-params';
 import { shelfErrorMessage } from '@/lib/shelf-form';
 
 /** One shelf read per request, shared by generateMetadata and the page. */
@@ -37,10 +38,6 @@ export async function generateMetadata({ params }: PageProps<'/site-stock/[id]'>
   const { id } = await params;
   const shelf = /^\d{1,9}$/.test(id) ? await loadShelf(Number(id)) : null;
   return { title: `${shelf ? `${shelf.siteName} · ${shelf.familyName}` : 'Site stock shelf'} · MPS Dashboard` };
-}
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
 }
 
 /** The forms on this page that `?errorFor=` can name. */

@@ -20,14 +20,11 @@ import { getDb } from '@/lib/db';
 import { formatNumber, pluralise } from '@/lib/format';
 import { plannerSettingsToValues } from '@/lib/planner-settings-form';
 import { suggestPmCategoryIds } from '@/lib/pm-settings-form';
+import { first } from '@/lib/search-params';
 import { settingsErrorMessage } from '@/lib/settings-form';
 import { savePmSettingsAction } from './actions';
 
 export const metadata = { title: 'PM settings · MPS Dashboard' };
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 type FieldName = Exclude<keyof PmSettings, 'pmCategoryIds' | 'pmPartKeywords'>;
 

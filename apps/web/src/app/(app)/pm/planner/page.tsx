@@ -11,14 +11,13 @@ import { getDb } from '@/lib/db';
 import { pmErrorMessage } from '@/lib/pm-action-form';
 import { visibleColumnOf } from '@/lib/planner-columns';
 import { upcomingView } from '@/lib/planner-upcoming';
+import { first } from '@/lib/search-params';
 
 export const metadata = { title: 'PM planner · MPS Dashboard' };
 
 const PLANNER = '/pm/planner';
 /** The engineers' diary job; the panel says when it has not refreshed lately. */
 const SCHEDULE_JOB = 'vantage-schedule';
-
-const first = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
 
 /**
  * `/pm/planner`: opens on the Map (`?view=board` is the Board tab). The board — PMs in area (the upcoming-jobs panel, `#upcoming`) → Planned →

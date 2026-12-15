@@ -27,6 +27,7 @@ import { deviceHref } from '@/lib/device-origin';
 import { hrefWith } from '@/lib/href';
 import { RECONNECT_DEFAULT_ROWS } from '@/lib/list-keep';
 import { keepSort, lastPageOf, listHref, parseListState, rowsCookieName, sortSpec, stateParams } from '@/lib/list-state';
+import { first } from '@/lib/search-params';
 import { monitoringGroupLabel, parseReconnectFilter, reconnectSortKeys } from './filters';
 
 export const metadata = { title: 'Needs reconnecting · MPS Dashboard' };
@@ -48,10 +49,6 @@ const HEAD = 'px-3 py-2.5 text-[11px] font-medium tracking-wider text-muted-fore
  * one-line names took the room and Location was squeezed to four or five lines.
  */
 const CELL = 'px-3 py-4 first:pl-5 last:pr-5';
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 export default async function ReconnectPage({ searchParams }: PageProps<'/reconnect'>) {
   // First statement: the (app) layout's own requireUser() does not gate this page, because Next

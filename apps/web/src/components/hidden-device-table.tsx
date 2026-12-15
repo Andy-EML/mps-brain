@@ -2,8 +2,8 @@ import Link from 'next/link';
 import type { HiddenDeviceRow } from '@mps/db/queries';
 import { cn } from 'cn';
 import { unhideFromListAction } from '@/app/(app)/devices/actions';
-import { SubmitButton } from '@/components/hide-device';
 import { SortableTh, type SortContext } from '@/components/sort-header';
+import { SubmitButton } from '@/components/submit-button';
 import { deviceHref } from '@/lib/device-origin';
 import { formatDate } from '@/lib/format';
 

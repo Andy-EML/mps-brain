@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useFormStatus } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { Plus, RotateCcw } from 'lucide-react';
 import {
@@ -13,11 +12,10 @@ import { CustomerSearch, PickedCustomer, useCustomerSearch } from '@/components/
 import {
   clearSettingsError,
   SettingsFields,
-  SettingsFormError,
-  SettingsSubmitButton,
   type SettingsField,
   type SettingsHint,
 } from '@/components/settings-dialog';
+import { FormError, SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -97,10 +95,10 @@ export function AddCustomerOverrideDialog({ initial, existingIds, error }: AddCu
 
             <SettingsFields fields={FIELDS} initial={initial} allowInherit isColour />
 
-            <SettingsFormError error={error} />
+            <FormError error={error} />
 
             <DialogFooter>
-              <SettingsSubmitButton label="Save" pendingLabel="Saving…" />
+              <SubmitButton label="Save" pendingLabel="Saving…" />
             </DialogFooter>
           </form>
         ) : (
@@ -158,7 +156,7 @@ export function ResetCustomerDialog({
           <input type="hidden" name="vantageCustomerId" value={vantageCustomerId} />
           {returnTo ? <input type="hidden" name="returnTo" value={returnTo} /> : null}
           <DialogFooter>
-            <ResetButton />
+            <SubmitButton label="Reset to defaults" pendingLabel="Resetting…" variant="destructive" />
           </DialogFooter>
         </form>
       </DialogContent>
@@ -166,11 +164,3 @@ export function ResetCustomerDialog({
   );
 }
 
-function ResetButton() {
-  const { pending } = useFormStatus();
-  return (
-    <Button type="submit" variant="destructive" disabled={pending}>
-      {pending ? 'Resetting…' : 'Reset to defaults'}
-    </Button>
-  );
-}

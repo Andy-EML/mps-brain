@@ -14,6 +14,7 @@ import { getDb } from '@/lib/db';
 import { formatNumber, pluralise } from '@/lib/format';
 import { REGISTRATIONS_DEFAULT_ROWS } from '@/lib/list-keep';
 import { keepSort, lastPageOf, listHref, parseListState, rowsCookieName, sortSpec, stateParams } from '@/lib/list-state';
+import { first } from '@/lib/search-params';
 
 export const metadata = { title: 'DRMS registrations · MPS Dashboard' };
 
@@ -27,10 +28,6 @@ const ERRORS: Record<string, string> = {
   not_found: 'That registration no longer exists — the list has been refreshed.',
   bad_state: 'That registration has moved on since the page loaded (only the latest failure of a machine can be retried).',
 };
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 export default async function RegistrationsPage({ searchParams }: PageProps<'/registrations'>) {
   // First statement: the (app) layout's own requireUser() does not gate this page, because Next
