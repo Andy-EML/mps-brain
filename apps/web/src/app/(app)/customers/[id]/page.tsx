@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { addCalendarMonths } from '@mps/core';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { ArrowLeft, Boxes, ChevronRight, PackageX } from 'lucide-react';
@@ -162,8 +163,7 @@ export default async function CustomerPage({ params, searchParams }: PageProps<'
   const here = customerHref(id, listHref);
   const isHeadOffice = customer.sites.length > 0;
   const ids = [id, ...customer.sites.map((s) => s.vantageId)];
-  const since = new Date();
-  since.setMonth(since.getMonth() - ORDER_MONTHS);
+  const since = addCalendarMonths(new Date(), -ORDER_MONTHS);
 
   const [devices, orders, shelves, preview, settingsRows, defaults, families, planner, contact] = await Promise.all([
     listCustomerDevices(db, ids),

@@ -1,4 +1,4 @@
-import { AuthError, ParseError, RateLimitError, chunk, errorMessage, getField, getNumber, getString, parseApiDate } from '@mps/core';
+import { AuthError, ParseError, RateLimitError, addCalendarMonths, chunk, errorMessage, getField, getNumber, getString, parseApiDate } from '@mps/core';
 import { excluded, vantageMeterReadings, type Db } from '@mps/db';
 import { QUEUES } from '@mps/queue';
 import type { VantageClient, VantageRecord } from '@mps/vantage';
@@ -14,9 +14,7 @@ const FUTURE_SLACK_MS = 24 * 60 * 60_000;
 const CHUNK = 500;
 
 export function meterWindowStart(now: Date): Date {
-  const out = new Date(now.getTime());
-  out.setUTCMonth(out.getUTCMonth() - METER_WINDOW_MONTHS);
-  return out;
+  return addCalendarMonths(now, -METER_WINDOW_MONTHS);
 }
 
 /** Full when there is no previous success, or that run covered a smaller window than today's (the window grew, so older months are missing). */

@@ -45,6 +45,10 @@ describe('visit window', () => {
     expect(VISIT_WINDOW_MONTHS).toBe(36);
     expect(visitWindowStart(NOW).toISOString()).toBe('2023-11-17T03:05:00.000Z');
   });
+
+  it('stops at the last day of a shorter month, not the start of the next', () => {
+    expect(visitWindowStart(new Date('2028-02-29T03:05:00Z')).toISOString()).toBe('2025-02-28T03:05:00.000Z');
+  });
 });
 
 describe('runVantageWork', () => {

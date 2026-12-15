@@ -1,3 +1,4 @@
+import { addCalendarMonths } from '@mps/core';
 import { and, asc, eq, gte, inArray, isNull } from 'drizzle-orm';
 import type { Db } from '../client';
 import { counterSnapshots, counterValues, deviceLinks, vantageMeterReadings } from '../schema';
@@ -78,8 +79,7 @@ async function loadMergedSnapshots(
   vantageEquipmentIds: number[],
   now: Date,
 ): Promise<Map<number, MeterSnapshot[]>> {
-  const since = new Date(now.getTime());
-  since.setUTCMonth(since.getUTCMonth() - DRMS_HISTORY_MONTHS);
+  const since = addCalendarMonths(now, -DRMS_HISTORY_MONTHS);
   const out = new Map<number, MeterSnapshot[]>();
   const ids = [...new Set(vantageEquipmentIds)];
   if (ids.length === 0) return out;

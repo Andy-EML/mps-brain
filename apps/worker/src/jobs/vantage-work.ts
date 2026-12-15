@@ -1,4 +1,4 @@
-import { AuthError, ParseError, RateLimitError, chunk, errorMessage, getBool, getField, getNumber, getString, parseApiDate } from '@mps/core';
+import { AuthError, ParseError, RateLimitError, addCalendarMonths, chunk, errorMessage, getBool, getField, getNumber, getString, parseApiDate } from '@mps/core';
 import { vantageWorkVisits, type Db } from '@mps/db';
 import type { VantageClient, VantageRecord } from '@mps/vantage';
 import type { JobResult } from '../sync-runs';
@@ -8,9 +8,7 @@ const CHUNK = 500;
 export const VISIT_WINDOW_MONTHS = 36;
 
 export function visitWindowStart(now: Date): Date {
-  const out = new Date(now.getTime());
-  out.setUTCMonth(out.getUTCMonth() - VISIT_WINDOW_MONTHS);
-  return out;
+  return addCalendarMonths(now, -VISIT_WINDOW_MONTHS);
 }
 
 /**

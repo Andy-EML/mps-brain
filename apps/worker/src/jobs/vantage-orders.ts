@@ -9,6 +9,7 @@ import {
   getField,
   getNumber,
   getString,
+  addCalendarMonths,
   parseApiDate,
   type OrderLineContext,
 } from '@mps/core';
@@ -28,10 +29,8 @@ const CHUNK = 500;
  */
 const FIRST_RUN_MONTHS = 24;
 
-function monthsBefore(date: Date, months: number): Date {
-  const out = new Date(date.getTime());
-  out.setUTCMonth(out.getUTCMonth() - months);
-  return out;
+export function monthsBefore(date: Date, months: number): Date {
+  return addCalendarMonths(date, -months);
 }
 
 function requireId(raw: VantageRecord, what: string): number {

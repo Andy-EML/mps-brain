@@ -40,6 +40,10 @@ describe('meterWindowStart', () => {
     expect(meterWindowStart(NOW).toISOString()).toBe('2024-11-17T02:45:00.000Z');
     expect(meterWindowStart(new Date('2026-11-20T00:00:00Z')).toISOString()).toBe('2024-11-20T00:00:00.000Z');
   });
+
+  it('stops at the last day of a shorter month, not the start of the next', () => {
+    expect(meterWindowStart(new Date('2028-02-29T03:00:00Z')).toISOString()).toBe('2026-02-28T03:00:00.000Z');
+  });
 });
 
 describe('needsFullRun', () => {

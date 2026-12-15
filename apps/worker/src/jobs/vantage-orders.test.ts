@@ -6,9 +6,17 @@ import { QUEUES } from '@mps/queue';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fakeVantageOrders } from '../test-helpers';
-import { mapSalesOrder, mapSalesOrderLine, runVantageOrders } from './vantage-orders';
+import { mapSalesOrder, mapSalesOrderLine, monthsBefore, runVantageOrders } from './vantage-orders';
 
 const NOW = new Date('2026-09-18T02:40:00Z');
+
+describe('monthsBefore', () => {
+  it('moves back whole months, and stops at the last day of a shorter month', () => {
+    expect(monthsBefore(NOW, 24).toISOString()).toBe('2024-09-18T02:40:00.000Z');
+    expect(monthsBefore(new Date('2028-02-29T02:40:00Z'), 24).toISOString()).toBe('2026-02-28T02:40:00.000Z');
+    expect(monthsBefore(new Date('2026-03-31T00:00:00Z'), 1).toISOString()).toBe('2026-02-28T00:00:00.000Z');
+  });
+});
 
 const line = (Id: number, extra: object = {}) => ({
   Id,
