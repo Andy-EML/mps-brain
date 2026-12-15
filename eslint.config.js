@@ -1,6 +1,6 @@
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/**', '**/.next/**', '**/drizzle/**', 'fixtures/**'] },
+  { ignores: ['**/node_modules/**', '**/.next/**', '**/drizzle/**', 'fixtures/**', '.superpowers/**'] },
   ...tseslint.configs.recommended,
 );
