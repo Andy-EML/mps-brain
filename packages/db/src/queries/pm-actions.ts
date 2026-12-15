@@ -1,7 +1,8 @@
+import { londonDayAsUtc, startOfUtcDay } from '@mps/core';
 import { and, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import { auditLog, pmActions, users } from '../schema';
-import { londonDay, visitVerdict, type PmSettings, type Visit } from './pm-due';
+import { visitVerdict, type PmSettings, type Visit } from './pm-due';
 import { SettingsError } from './settings';
 
 /**
@@ -38,11 +39,6 @@ export const BOOKED_GRACE_DAYS = 14;
 export const BOOKED_NO_DATE_DAYS = 30;
 const DAY_MS = 86_400_000;
 const DISMISS_REASONS: readonly string[] = ['not_now', 'declined', 'serviced_outside', 'other'];
-
-/** UTC midnight of the date's calendar day: the shape a `date` column reads back as. */
-const dayStart = (d: Date): Date => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-/** UTC midnight of the Europe/London calendar day containing `d`. */
-const londonDayStart = (d: Date): Date => new Date(`${londonDay(d)}T00:00:00Z`);
 
 const invalid = (message: string) => new SettingsError(message, 'invalid_pm_action');
 
@@ -147,7 +143,7 @@ export async function markPmBooked(
 ): Promise<void> {
   const now = args.now ?? new Date();
   const reference = args.reference?.trim() || null;
-  const bookedFor = args.bookedFor ? dayStart(args.bookedFor) : null;
+  const bookedFor = args.bookedFor ? startOfUtcDay(args.bookedFor) : null;
   await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(${args.vantageEquipmentId})`);
     await replaceOpen(tx, args.vantageEquipmentId, now);
@@ -191,12 +187,12 @@ export async function dismissPm(
   let snoozeUntil: Date | null = null;
   let servicedOn: Date | null = null;
   if (args.reason === 'serviced_outside') {
-    servicedOn = args.servicedOn ? dayStart(args.servicedOn) : londonDayStart(now);
-    if (servicedOn.getTime() > londonDayStart(now).getTime()) throw invalid('The service date cannot be in the future.');
+    servicedOn = args.servicedOn ? startOfUtcDay(args.servicedOn) : londonDayAsUtc(now);
+    if (servicedOn.getTime() > londonDayAsUtc(now).getTime()) throw invalid('The service date cannot be in the future.');
   } else if (args.snoozeDays !== SNOOZE_NEVER) {
     const days = args.snoozeDays ?? DEFAULT_SNOOZE_DAYS;
     if (!(SNOOZE_DAYS as readonly number[]).includes(days)) throw invalid('Snooze for 30, 90 or 180 days, or never.');
-    snoozeUntil = new Date(londonDayStart(now).getTime() + days * DAY_MS);
+    snoozeUntil = new Date(londonDayAsUtc(now).getTime() + days * DAY_MS);
   }
 
   await db.transaction(async (tx) => {

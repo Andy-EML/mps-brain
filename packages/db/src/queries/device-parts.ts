@@ -3,6 +3,7 @@ import {
   deliveryColour,
   effectiveTonerLevel,
   isColourModel,
+  londonDay,
   mergePartLives,
   parsePartsAlarm,
   partLifeKey,
@@ -25,7 +26,7 @@ import {
   vantageEquipment,
 } from '../schema';
 import { loadMeterSeries } from './meter-history';
-import { DEFAULT_PM_SETTINGS, groupVisits, londonDay, type Visit } from './pm-due';
+import { DEFAULT_PM_SETTINGS, groupVisits, type Visit } from './pm-due';
 import { latestPartAlarm, newestFits, partKey } from './pm-parts';
 import { loadVisits, modelRowToLives } from './pm-queries';
 import { METER_NAMES, TONER_NAMES } from './shared';

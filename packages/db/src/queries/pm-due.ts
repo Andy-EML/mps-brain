@@ -1,3 +1,4 @@
+import { addCalendarMonths, londonDay } from '@mps/core';
 import { meterAt, type YieldMeterPoint } from './toner-yield';
 
 /**
@@ -111,14 +112,6 @@ export interface PmVisit {
   pagesSincePrev: number | null;
 }
 
-const dayFmt = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Europe/London',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-export const londonDay = (d: Date): string => dayFmt.format(d);
-
 /**
  * Pages a day over the last 90 days of a meter series (oldest first), measured back from its latest
  * reading: from the last reading at least 90 (and at most 120) days before it, or else from the
@@ -222,12 +215,6 @@ export function visitVerdict(v: Visit, s: PmSettings): VisitVerdict {
   return v.minutes < s.qualifyingMinutes ? 'too_short' : 'counted';
 }
 
-function addMonths(d: Date, n: number): Date {
-  const r = new Date(d.getTime());
-  r.setUTCMonth(r.getUTCMonth() + n);
-  return r;
-}
-
 export function computePm(args: {
   units: VisitUnit[];
   meter: YieldMeterPoint[];
@@ -285,7 +272,7 @@ export function computePm(args: {
     clockStart = manualResetAt;
     clockSource = 'manual';
   }
-  const timeCapDate = clockStart ? addMonths(clockStart, s.timeCapMonths) : null;
+  const timeCapDate = clockStart ? addCalendarMonths(clockStart, s.timeCapMonths) : null;
 
   // Pages since the last qualifying visit.
   const latest = meter[meter.length - 1] ?? null;
@@ -314,7 +301,7 @@ export function computePm(args: {
       pagesSinceIsLowerBound = lowerBound;
     }
   } else {
-    const windowStart = addMonths(now, -s.timeCapMonths).getTime();
+    const windowStart = addCalendarMonths(now, -s.timeCapMonths).getTime();
     const first = meter.find((p) => p.at.getTime() >= windowStart);
     if (first && first !== latest && latest.value >= first.value) {
       pagesSince = latest.value - first.value;

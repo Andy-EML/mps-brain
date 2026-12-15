@@ -1,4 +1,5 @@
-import { DEFAULT_SNOOZE_DAYS, SNOOZE_DAYS, SNOOZE_NEVER, SettingsError, londonDay, type DismissReason, type SnoozeChoice } from '@mps/db/queries';
+import { londonDay } from '@mps/core';
+import { DEFAULT_SNOOZE_DAYS, SNOOZE_DAYS, SNOOZE_NEVER, SettingsError, type DismissReason, type SnoozeChoice } from '@mps/db/queries';
 
 /**
  * Turns the `/pm` row forms (Mark booked, Dismiss, Undo) into the arguments of `markPmBooked`,

@@ -6,12 +6,12 @@ import {
   errorMessage,
   mapPool,
   parseApiDate,
+  startOfUtcDay,
 } from '@mps/core';
 import { counterNames, counterSnapshots, counterValues, drmsEquipment, type Db } from '@mps/db';
 import type { DrmsClient, DrmsCounter, DrmsLatestCounters } from '@mps/drms';
 import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import type { JobResult } from '../sync-runs';
-import { startOfUtcDay } from '../time';
 
 const CHUNK = 500;
 

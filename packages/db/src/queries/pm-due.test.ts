@@ -275,6 +275,11 @@ describe('install date and manual reset', () => {
     expect(r.reason).toBe('no_meter');
     expect(r.clockSource).toBe('install');
   });
+  it('time cap from a month end lands on the last day of a shorter month', () => {
+    const r = run([], [], { ...S, timeCapMonths: 6 }, { installedAt: new Date('2026-08-31T09:00:00Z') });
+    expect(r.timeCapDate?.toISOString()).toBe('2027-02-28T09:00:00.000Z');
+  });
+
   it('installed 13 months ago, no visits -> overdue time_cap', () => {
     const r = run([], [], S, { installedAt: daysAgo(400) });
     expect(r.status).toBe('overdue');

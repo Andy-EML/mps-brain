@@ -1,4 +1,4 @@
-import { REPLENISH_COLOURS, type ReplenishColour } from '@mps/core';
+import { REPLENISH_COLOURS, londonDayAsUtc, type ReplenishColour } from '@mps/core';
 import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import { auditLog, replenishmentOrders, replenishmentProposals, vantageSalesOrderLines, vantageSalesOrders } from '../schema';
@@ -30,17 +30,6 @@ import { shelfDevicesSubquery } from './site-stock';
  */
 export const MATCH_DAYS_BEFORE_APPROVAL = 2;
 const DAY_MS = 86_400_000;
-
-/**
- * Midnight UTC of the London calendar day `at` falls on. Vantage order dates are date-only and arrive
- * as midnight UTC of the London date, so a timestamp is compared as its London day, not as an instant:
- * a sales order dated today must not look older than an approval made this afternoon.
- */
-export function londonDayAsUtc(at: Date): Date {
-  // en-CA formats as YYYY-MM-DD.
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
-  return new Date(`${day}T00:00:00Z`);
-}
 
 export interface OrderWatchResult {
   /** Typed references linked to a sales order. */

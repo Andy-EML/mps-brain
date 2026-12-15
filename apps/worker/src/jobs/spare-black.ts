@@ -1,4 +1,4 @@
-import { RISE_LEVEL, detectChanges, siteStockUse, type EmptyEvent, type LevelReading, type ReplenishColour } from '@mps/core';
+import { RISE_LEVEL, detectChanges, londonDayAsUtc, siteStockUse, type EmptyEvent, type LevelReading, type ReplenishColour } from '@mps/core';
 import {
   cartridgeChanges,
   counterSnapshots,
@@ -13,7 +13,7 @@ import {
   vantageSalesOrders,
   type Db,
 } from '@mps/db';
-import { effectiveSettingsSubquery, loadServiceCallTonerLines, londonDayAsUtc } from '@mps/db/queries';
+import { effectiveSettingsSubquery, loadServiceCallTonerLines } from '@mps/db/queries';
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm';
 
 const BLACK_LEVEL = 'BlackTonerLevel';

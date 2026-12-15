@@ -1,3 +1,4 @@
+import { londonDayAsUtc } from '@mps/core';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -18,7 +19,7 @@ import { createTestDb, type TestDb } from '../testing';
 import { getOrderStates } from './order-state';
 import { getReplenishmentStats } from './replenishment';
 import { approveProposals, markOrderOrdered } from './replenishment-actions';
-import { MATCH_DAYS_BEFORE_APPROVAL, londonDayAsUtc, matchSalesOrders } from './order-watch';
+import { MATCH_DAYS_BEFORE_APPROVAL, matchSalesOrders } from './order-watch';
 
 // Approval happens at NOW; the watcher runs a little later.
 const NOW = new Date('2026-09-21T12:00:00Z');

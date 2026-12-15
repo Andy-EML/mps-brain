@@ -3,12 +3,13 @@ import {
   PART_KINDS,
   classifyPart,
   isColourPart,
+  londonDay,
   parsePartsAlarm,
   type PartAlarmLevel,
   type PartColour,
   type PartKind,
 } from '@mps/core';
-import { londonDay, type Visit } from './pm-due';
+import type { Visit } from './pm-due';
 
 /** `${part}:${colour ?? ''}`: one wear part (a drum or developer per colour). */
 export type PartKey = string;

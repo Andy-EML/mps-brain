@@ -2,6 +2,8 @@
 // Money rules follow Vantage Analysis Centre (proven on STCA01): income = BaseNetValue excluding
 // draft invoices (reference starts "_"), cost = BaseNetCost on everything, credits negate.
 
+import { addCalendarMonths, startOfUtcDay } from './dates';
+
 export type ProfitPeriod = '12m' | '24m' | 'ctd';
 
 export interface ProfitLine {
@@ -85,18 +87,10 @@ export function costBucketFor(line: ProfitLine): CostBucket {
   return 'other';
 }
 
-const startOfUtcDay = (d: Date): Date =>
-  new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-
 /** Start of the window (UTC midnight). null = the period is unavailable (ctd with no contract). */
 export function windowStart(period: ProfitPeriod, today: Date, contractStart: Date | null): Date | null {
   if (period === 'ctd') return contractStart ? startOfUtcDay(contractStart) : null;
-  const months = period === '12m' ? 12 : 24;
-  const total = today.getUTCFullYear() * 12 + today.getUTCMonth() - months;
-  const year = Math.floor(total / 12);
-  const month = total - year * 12;
-  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  return new Date(Date.UTC(year, month, Math.min(today.getUTCDate(), daysInMonth)));
+  return addCalendarMonths(startOfUtcDay(today), period === '12m' ? -12 : -24);
 }
 
 const delta = (l: ProfitLine): number => (l.currentReading ?? 0) - (l.previousReading ?? 0);
