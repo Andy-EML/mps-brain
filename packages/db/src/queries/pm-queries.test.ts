@@ -5,6 +5,7 @@ import {
   cartridgeFamilyModels,
   counterSnapshots,
   counterValues,
+  deviceAlarms,
   deviceLinks,
   drmsEquipment,
   hiddenDevices,
@@ -21,8 +22,9 @@ import { DEFAULT_PM_SETTINGS, type PmStatus } from './pm-due';
 import { SettingsError } from './settings';
 import { setOtherDealer } from './other-dealer';
 import { dismissPm, markPmBooked, undoPmAction } from './pm-actions';
+import { dismissPmPart } from './pm-part-dismissals';
 import { addToPlan, setPriority, setWhenInArea } from './pm-plan';
-import { pmActions, users } from '../schema';
+import { pmActions, pmPartDismissals, users } from '../schema';
 import { getEquipmentPm, getPmSettings, inPmView, listPmDue, listPmForEquipment, listWorkCategories, savePmSettings, setFamilyPmInterval, type PmRow } from './pm-queries';
 
 const d = (iso: string) => new Date(`${iso}T09:00:00Z`);
@@ -48,6 +50,8 @@ describe('inPmView', () => {
     intervalSource: 'global',
     action: null,
     bookedOverdue: false,
+    partsDue: [],
+    partsDismissed: [],
     view: 'due',
     result: {
       status,
@@ -74,6 +78,9 @@ describe('inPmView', () => {
     expect(inPmView(row('ok'), 'due', NOW)).toBe(false);
     expect(inPmView(row('ok', { bookedOverdue: true }), 'due', NOW)).toBe(true);
     expect(inPmView(row('overdue', { view: 'dismissed' }), 'due', NOW)).toBe(false);
+    const partsDue = [{ part: 'fuser' as const, colour: null, alarmAt: NOW }];
+    expect(inPmView(row('ok', { partsDue }), 'due', NOW)).toBe(true);
+    expect(inPmView(row('ok', { partsDue, view: 'dismissed' }), 'due', NOW)).toBe(false);
   });
 
   it('matches Booked and Dismissed on the row view, and All takes everything', () => {
@@ -565,6 +572,121 @@ describe('pm queries', () => {
     expect(map.get(1)).toEqual(await getEquipmentPm(t.db, 1, NOW));
     expect(map.get(2)).toEqual(await getEquipmentPm(t.db, 2, NOW));
     expect((await listPmForEquipment(t.db, [], NOW)).size).toBe(0);
+  });
+
+  describe('parts due', () => {
+    let aid = 0;
+    const DRUM_M = 'PartsLife(IU_M) 2nd Call';
+    /** A machine whose pages and time are fine: visited on 1 Nov, 1,000 pages since. */
+    async function okMachine(id: number, link = true) {
+      await machine(id);
+      await contract(id);
+      await visit(id, '2026-11-01');
+      await reading(id, '2026-11-01', 1000);
+      await reading(id, '2026-11-15', 2000);
+      if (!link) return;
+      await t.db.insert(drmsEquipment).values({ drmsId: `dr${id}`, modelName: 'bizhub C300i', serial: `SER${id}`, isColour: true, raw: {} });
+      await t.db.insert(deviceLinks).values({ drmsEquipmentId: `dr${id}`, vantageEquipmentId: id, method: 'serial' });
+    }
+    const alarm = (id: number, iso: string, description = DRUM_M) =>
+      t.db.insert(deviceAlarms).values({ alarmId: `al${++aid}`, drmsEquipmentId: `dr${id}`, receivedTime: d(iso), description, category: 'parts', raw: {} });
+    const fit = (id: number, iso: string, description = 'Drum Unit Magenta') =>
+      visit(id, iso, { raw: { WorkItems: [{ Status: 'Used', Quantity: 1, Item: { Description: description } }] } });
+    const dismissPart = async (id: number, iso: string) => {
+      const rowId = await dismissPmPart(t.db, { vantageEquipmentId: id, part: 'drum', colour: 'M', userId: null });
+      await t.db.update(pmPartDismissals).set({ createdAt: d(iso) }).where(eq(pmPartDismissals.id, rowId));
+      return rowId;
+    };
+    const inView = async (view: 'due' | 'dismissed' | 'booked', now = NOW) => (await listPmDue(t.db, now, { view })).map((r) => r.vantageEquipmentId);
+    const one = async (now = NOW) => (await getEquipmentPm(t.db, 1, now))!;
+
+    it('an OK machine with a 2nd Call is on Due with the part; a 1st Call alone does not flag', async () => {
+      await okMachine(1);
+      await okMachine(2);
+      await alarm(1, '2026-11-10');
+      await alarm(2, '2026-11-10', 'PartsLife(IU_M) 1st Call');
+      const rows = await listPmDue(t.db, NOW, { view: 'due' });
+      expect(rows.map((r) => r.vantageEquipmentId)).toEqual([1]);
+      expect(rows[0]).toMatchObject({ result: { status: 'ok' }, partsDue: [{ part: 'drum', colour: 'M', alarmAt: d('2026-11-10') }], partsDismissed: [] });
+    });
+
+    it('fitting that part on or after the alarm day clears it; another colour does not', async () => {
+      await okMachine(1);
+      await alarm(1, '2026-11-10');
+      await fit(1, '2026-11-11', 'Drum Unit Cyan');
+      expect(await inView('due')).toEqual([1]);
+      await fit(1, '2026-11-12');
+      expect(await inView('due')).toEqual([]);
+      expect((await one()).partsDue).toEqual([]);
+    });
+
+    it('a dismissed part moves the row to Dismissed until it is fitted; a later 2nd Call flags it again', async () => {
+      await okMachine(1);
+      await alarm(1, '2026-11-10');
+      const id = await dismissPart(1, '2026-11-11');
+      expect(await inView('due')).toEqual([]);
+      expect(await inView('dismissed')).toEqual([1]);
+      expect(await one()).toMatchObject({ partsDue: [], partsDismissed: [{ id, part: 'drum', colour: 'M', alarmAt: d('2026-11-10') }] });
+
+      await fit(1, '2026-11-14');
+      expect(await one()).toMatchObject({ view: 'due', partsDue: [], partsDismissed: [] });
+      const [saved] = await t.db.select().from(pmPartDismissals);
+      expect(saved).toMatchObject({ clearedReason: 'fitted', clearedAt: NOW });
+
+      await alarm(1, '2026-11-16');
+      expect(await inView('due')).toEqual([1]);
+    });
+
+    it('dismissing one part leaves the row on Due for the other, or for an overdue PM', async () => {
+      await okMachine(1);
+      await alarm(1, '2026-11-10');
+      await alarm(1, '2026-11-10', 'PartsLife(Fuser Unit) 2nd Call');
+      await dismissPart(1, '2026-11-11');
+      const r = await one();
+      expect(r.view).toBe('due');
+      expect(r.partsDue.map((p) => p.part)).toEqual(['fuser']);
+      expect(r.partsDismissed.map((p) => p.part)).toEqual(['drum']);
+
+      await okMachine(2);
+      await alarm(2, '2026-11-10');
+      await dismissPart(2, '2026-11-11');
+      await reading(2, '2026-11-17', 200_000);
+      expect(await getEquipmentPm(t.db, 2, NOW)).toMatchObject({ view: 'due', result: { status: 'overdue' } });
+    });
+
+    it('serviced outside goes to Dismissed with no parts alarm, but a live 2nd Call keeps it on Due', async () => {
+      for (const id of [1, 2]) {
+        await okMachine(id);
+        await dismissPm(t.db, { vantageEquipmentId: id, reason: 'serviced_outside', note: null, servicedOn: new Date('2026-11-15T00:00:00Z'), userId: null, now: NOW });
+      }
+      await alarm(2, '2026-11-10');
+      expect(await inView('dismissed')).toEqual([1]);
+      expect(await inView('due')).toEqual([2]);
+    });
+
+    it('a machine snooze hides its parts too', async () => {
+      await okMachine(1);
+      await alarm(1, '2026-11-10');
+      await dismissPm(t.db, { vantageEquipmentId: 1, reason: 'not_now', note: null, snoozeDays: 90, servicedOn: null, userId: null, now: NOW });
+      expect(await inView('due')).toEqual([]);
+      expect(await inView('dismissed')).toEqual([1]);
+    });
+
+    it('a machine with no DRMS link is never parts-flagged', async () => {
+      await okMachine(1, false);
+      await okMachine(2);
+      await alarm(2, '2026-11-10');
+      expect(await one()).toMatchObject({ partsDue: [], partsDismissed: [] });
+    });
+
+    it('the default order puts a parts-due machine with the overdue ones, above due soon', async () => {
+      await okMachine(1);
+      await reading(1, '2026-11-17', 95_000);
+      await okMachine(2);
+      await alarm(2, '2026-11-10');
+      const rows = await listPmDue(t.db, NOW, { view: 'due' });
+      expect(rows.map((r) => [r.vantageEquipmentId, r.result.status])).toEqual([[2, 'ok'], [1, 'due_soon']]);
+    });
   });
 
   it('listWorkCategories counts visits per category', async () => {

@@ -128,6 +128,7 @@ describe('sortPmRows', () => {
       serial: o.serial ?? null,
       model: o.model ?? null,
       plan: { whenInArea: false, priority: false, boardColumn: null },
+      partsDue: [],
       result: {
         status: o.status ?? 'ok',
         pagesSince: o.pages ?? null,

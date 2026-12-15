@@ -78,6 +78,7 @@ const suggestion = (over: Partial<PmSuggestion> = {}): PmSuggestion => ({
   sameDistrict: true,
   sameSite: false,
   boardColumn: null,
+  partsDue: [],
   ...over,
 });
 

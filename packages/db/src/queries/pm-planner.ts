@@ -4,6 +4,7 @@ import type { Db } from '../client';
 import { postcodeDistricts, vantageCustomers, vantageEngineers, vantageEquipment, vantageScheduledUnits } from '../schema';
 import { BOOKED_GRACE_DAYS, BOOKED_NO_DATE_DAYS } from './pm-actions';
 import { overdueMonths, type PmStatus } from './pm-due';
+import type { PartFlag } from './pm-parts';
 import { dropExpiredDone, loadPlanRows, markDoneByVisit, markLapsed, resetStaleDone, type PmPlanRow } from './pm-plan';
 import { getPlannerSettings, type PlannerSettings, type PmPatch } from './pm-planner-settings';
 import { inPmView, listPmDue, type PmRow, type PmView } from './pm-queries';
@@ -47,6 +48,8 @@ export interface BoardCard {
   askedStale: boolean;
   /** Set when the machine is no longer in the due set; the card keeps its column. */
   leftDue: LeftDueReason | null;
+  /** Parts at end of life, not fitted since. */
+  partsDue: PartFlag[];
 }
 
 /** "25 Nov" for the Europe/London calendar day of `d`. */
@@ -317,6 +320,7 @@ export async function loadBoard(db: Db, now: Date = new Date(), pmRows?: PmRow[]
               : column !== 'done' && column !== 'booked' && !inPmView(row, 'due', now)
                 ? 'not_due'
                 : null,
+        partsDue: row.partsDue,
       });
     } else {
       const info = goneInfo.get(id);
@@ -335,6 +339,7 @@ export async function loadBoard(db: Db, now: Date = new Date(), pmRows?: PmRow[]
         status: null,
         overdueMonths: null,
         leftDue: 'left_contract',
+        partsDue: [],
       });
     }
   }
@@ -362,6 +367,7 @@ export interface PmSuggestion {
   sameDistrict: boolean;
   sameSite: boolean;
   boardColumn: BoardColumn | null;
+  partsDue: PartFlag[];
 }
 
 /** A due machine that could be added to a call. `view`/`dealer` let `suggestNear` drop booked, dismissed and other-dealer ones. */
@@ -383,6 +389,7 @@ export interface SuggestionCandidate {
   view: PmView;
   dealer: string | null;
   boardColumn: BoardColumn | null;
+  partsDue: PartFlag[];
 }
 
 export interface UpcomingCall {
@@ -462,6 +469,7 @@ export function suggestNear(
         sameDistrict,
         sameSite,
         boardColumn: c.boardColumn,
+        partsDue: c.partsDue,
       },
     });
   }
@@ -505,6 +513,7 @@ export async function loadCandidates(db: Db, now: Date, pmRows?: PmRow[]): Promi
       view: r.view,
       dealer: r.otherDealer.dealer,
       boardColumn: p && p.boardColumn !== null ? boardColumnOf(p, r, now).column : null,
+      partsDue: r.partsDue,
     };
   });
 }
@@ -524,6 +533,7 @@ export interface MapPin {
   district: string | null;
   at: LatLng;
   approximate: boolean;
+  partsDue: PartFlag[];
 }
 
 /**
@@ -555,6 +565,7 @@ export async function loadMapPins(db: Db, now: Date = new Date(), pmRows?: PmRow
       district: c.district,
       at: c.at,
       approximate: c.approximate,
+      partsDue: c.partsDue,
     });
   }
   pins.sort((a, b) => Number(b.priority) - Number(a.priority) || (b.overdueMonths ?? -1) - (a.overdueMonths ?? -1) || a.vantageEquipmentId - b.vantageEquipmentId);

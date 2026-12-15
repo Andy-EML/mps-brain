@@ -2,6 +2,9 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   auditLog,
+  deviceAlarms,
+  deviceLinks,
+  drmsEquipment,
   pmPlan,
   postcodeDistricts,
   users,
@@ -78,6 +81,8 @@ function pmRow(over: Partial<PmRow> = {}, status: PmRow['result']['status'] = 'o
     intervalSource: 'global',
     action: null,
     bookedOverdue: false,
+    partsDue: [],
+    partsDismissed: [],
     view: 'due',
     result: {
       status,
@@ -257,6 +262,7 @@ describe('suggestNear', () => {
     view: 'due',
     dealer: null,
     boardColumn: null,
+    partsDue: [],
     ...o,
   });
   const call = { customerId: 1, district: 'GU14', at: HERE as { lat: number; lng: number } | null };
@@ -297,6 +303,11 @@ describe('suggestNear', () => {
       10,
     );
     expect(ids(s)).toEqual([4, 5, 3, 1, 2]);
+  });
+
+  it('carries the parts due', () => {
+    const partsDue = [{ part: 'drum' as const, colour: 'M' as const, alarmAt: NOW }];
+    expect(suggestNear(call, [cand(1, { at: at(1), status: 'ok', overdueMonths: null, partsDue })], 10)[0]!.partsDue).toEqual(partsDue);
   });
 
   it('limits to 8 by default and honours an explicit limit', () => {
@@ -784,6 +795,23 @@ describe('planner database loaders', () => {
       await markPmBooked(t.db, { vantageEquipmentId: 5, bookedFor: new Date('2026-12-10T00:00:00Z'), reference: null, userId, now: NOW });
       const { pins } = await loadMapPins(t.db, NOW);
       expect(pins.map((p) => p.vantageEquipmentId)).toEqual([1]);
+    });
+
+    it('a machine due only for a part is pinned and its board card stays due, both naming the part', async () => {
+      await customer(7, 'Acme', { PostCode: 'GU14 7PR', Latitude: '51.29', Longitude: '-0.75' });
+      await dueMachine(1, 7);
+      await visit(1, ago(20)); // serviced since, so pages and time are fine
+      await addToPlan(t.db, { vantageEquipmentIds: [1], userId, now: ago(1) });
+      expect((await loadMapPins(t.db, NOW)).pins).toEqual([]);
+
+      await t.db.insert(drmsEquipment).values({ drmsId: 'dr1', modelName: 'bizhub C300i', serial: 'SER1', isColour: true, raw: {} });
+      await t.db.insert(deviceLinks).values({ drmsEquipmentId: 'dr1', vantageEquipmentId: 1, method: 'serial' });
+      await t.db.insert(deviceAlarms).values({ alarmId: 'a1', drmsEquipmentId: 'dr1', receivedTime: ago(5), description: 'PartsLife(IU_M) 2nd Call', category: 'parts', raw: {} });
+      const partsDue = [{ part: 'drum', colour: 'M', alarmAt: ago(5) }];
+      const { pins } = await loadMapPins(t.db, NOW);
+      expect(pins).toMatchObject([{ vantageEquipmentId: 1, status: 'ok', partsDue }]);
+      const { cards } = await loadBoard(t.db, NOW);
+      expect(cards).toMatchObject([{ vantageEquipmentId: 1, leftDue: null, partsDue }]);
     });
 
     it('keeps when-in-area machines', async () => {

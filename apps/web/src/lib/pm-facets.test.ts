@@ -32,6 +32,8 @@ const row = (id: number, over: Partial<PmRow> & { status?: PmStatus } = {}): PmR
     intervalSource: 'global',
     action: null,
     bookedOverdue: false,
+    partsDue: [],
+    partsDismissed: [],
     view: 'due',
     result: { status } as PmRow['result'],
     ...rest,

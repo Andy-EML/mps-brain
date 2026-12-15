@@ -1,11 +1,12 @@
 import { and, asc, desc, eq, exists, inArray, isNull, sql } from 'drizzle-orm';
-import { PART_LIFE_KEYS, pmDue, postcodeOutward, type PartLives } from '@mps/core';
+import { PART_LIFE_KEYS, isColourModel, pmDue, postcodeOutward, type PartLives } from '@mps/core';
 import type { Db } from '../client';
 import { getAppState, setAppState } from '../app-state';
 import {
   auditLog,
   cartridgeFamilies,
   cartridgeFamilyModels,
+  deviceAlarms,
   deviceLinks,
   drmsEquipment,
   modelPartLives,
@@ -20,6 +21,8 @@ import { loadDealerResolver, type OtherDealerInfo } from './other-dealer';
 import { loadPlanRows, type BoardColumnStored } from './pm-plan';
 import { clearPmActions, loadManualResets, loadOpenPmActions, resolvePmAction, type PmAction, type PmActionClearedReason } from './pm-actions';
 import { computePm, groupVisits, DEFAULT_PM_SETTINGS, type PmResult, type PmSettings, type PmStatus, type VisitUnit } from './pm-due';
+import { clearPartDismissalsFitted, loadOpenPartDismissals } from './pm-part-dismissals';
+import { evaluatePartsDue, newestFits, type OpenPartDismissal, type PartFlag } from './pm-parts';
 import { SettingsError } from './settings';
 import { compareBy, customerTownSql, notHiddenDevice, type SortSpec, type SortValue } from './shared';
 
@@ -271,6 +274,10 @@ export interface PmRow {
   action: PmAction | null;
   /** A booked action whose date (plus grace) has passed with no visit. */
   bookedOverdue: boolean;
+  /** Parts at end of life (a DRMS 2nd Call) not fitted since: a reason to be due, whatever `result.status` says. */
+  partsDue: PartFlag[];
+  /** Parts at end of life that a person chose to ignore on this machine, until the part is fitted or Undo. */
+  partsDismissed: (OpenPartDismissal & { alarmAt: Date })[];
   view: PmView;
 }
 
@@ -288,7 +295,7 @@ export interface PmFilter {
   q?: string;
   /** Whose machines: ours (default), other-dealer sites, or both. */
   dealer?: PmDealerScope;
-  /** Overrides the default order (priority first, then overdue, then percent used). */
+  /** Overrides the default order (priority first, then overdue or parts due, then percent used). */
   sort?: SortSpec<PmSortKey>;
 }
 
@@ -432,9 +439,26 @@ async function loadAreaCounties(db: Db): Promise<Map<string, string | null>> {
   return out;
 }
 
+/** Parts-category alarms per DRMS device, in one query. */
+async function loadPartsAlarms(db: Db, drmsIds: string[]): Promise<Map<string, { description: string | null; at: Date }[]>> {
+  const out = new Map<string, { description: string | null; at: Date }[]>();
+  if (drmsIds.length === 0) return out;
+  const rows = await db
+    .select({ id: deviceAlarms.drmsEquipmentId, description: deviceAlarms.description, at: deviceAlarms.receivedTime })
+    .from(deviceAlarms)
+    .where(and(eq(deviceAlarms.category, 'parts'), inArray(deviceAlarms.drmsEquipmentId, drmsIds)));
+  for (const r of rows) {
+    const list = out.get(r.id) ?? [];
+    list.push({ description: r.description, at: r.at });
+    out.set(r.id, list);
+  }
+  return out;
+}
+
 async function buildRows(db: Db, machines: MachineRow[], s: PmSettings, now: Date): Promise<PmRow[]> {
   const ids = machines.map((m) => m.vantageEquipmentId);
-  const [visits, meters, actions, resets, dealerOf, plans, areaCounties] = await Promise.all([
+  const drmsIds = machines.flatMap((m) => (m.drmsEquipmentId === null ? [] : [m.drmsEquipmentId]));
+  const [visits, meters, actions, resets, dealerOf, plans, areaCounties, partsAlarms, partDismissals] = await Promise.all([
     loadVisits(db, ids),
     loadCombinedMeters(db, ids, now),
     loadOpenPmActions(db, ids),
@@ -442,8 +466,11 @@ async function buildRows(db: Db, machines: MachineRow[], s: PmSettings, now: Dat
     loadDealerResolver(db),
     loadPlanRows(db, ids),
     loadAreaCounties(db),
+    loadPartsAlarms(db, drmsIds),
+    loadOpenPartDismissals(db, ids),
   ]);
   const clears: { id: number; reason: PmActionClearedReason }[] = [];
+  const fittedDismissals: number[] = [];
   const rows = machines.map((m) => {
     const intervalPages = m.familyInterval ?? s.intervalPages;
     const units = visits.get(m.vantageEquipmentId) ?? [];
@@ -469,11 +496,27 @@ async function buildRows(db: Db, machines: MachineRow[], s: PmSettings, now: Dat
       action = null;
       state = null;
     }
+    const alarms = (m.drmsEquipmentId === null ? undefined : partsAlarms.get(m.drmsEquipmentId)) ?? [];
+    const dismissals = partDismissals.get(m.vantageEquipmentId) ?? [];
+    // Most machines have neither, so skip working out their fits.
+    const parts =
+      alarms.length === 0 && dismissals.length === 0
+        ? { due: [], dismissed: [], fittedDismissalIds: [] }
+        : evaluatePartsDue({ alarms, fits: newestFits(groupVisits(units, s, now), isColourModel(m.model)), dismissals });
+    fittedDismissals.push(...parts.fittedDismissalIds);
     const bookedOverdue = state === 'booked_overdue';
     let view: PmView = 'due';
     if (result.status === 'booked' || state === 'booked') view = 'booked';
     else if (state === 'snoozed') view = 'dismissed';
-    else if (state === 'reset' && !inDefaultView({ result, intervalPages }, now)) view = 'dismissed';
+    // Serviced outside resets the PM clock but never hides a part at end of life. A row whose only
+    // reason is dismissed parts goes to Dismissed, where their Undo is.
+    else if (
+      (state === 'reset' || (parts.dismissed.length > 0 && !bookedOverdue)) &&
+      parts.due.length === 0 &&
+      !dueByPagesOrTime({ result, intervalPages }, now)
+    ) {
+      view = 'dismissed';
+    }
     const district = postcodeOutward(m.postCode);
     return {
       vantageEquipmentId: m.vantageEquipmentId,
@@ -495,6 +538,8 @@ async function buildRows(db: Db, machines: MachineRow[], s: PmSettings, now: Dat
       result,
       action,
       bookedOverdue: view === 'due' && bookedOverdue,
+      partsDue: parts.due,
+      partsDismissed: parts.dismissed,
       view,
     } satisfies PmRow;
   });
@@ -505,15 +550,27 @@ async function buildRows(db: Db, machines: MachineRow[], s: PmSettings, now: Dat
       console.error('[pm] could not clear stale pm actions', e);
     }
   }
+  if (fittedDismissals.length > 0) {
+    try {
+      await clearPartDismissalsFitted(db, fittedDismissals, now);
+    } catch (e) {
+      console.error('[pm] could not clear fitted part dismissals', e);
+    }
+  }
   return rows;
 }
 
 /** Overdue, due soon, and held machines that have in fact passed the page interval or the time cap. */
-export function inDefaultView(r: Pick<PmRow, 'result' | 'intervalPages'>, now: Date): boolean {
+export function dueByPagesOrTime(r: Pick<PmRow, 'result' | 'intervalPages'>, now: Date): boolean {
   const { status, pagesSince, timeCapDate } = r.result;
   if (status === 'overdue' || status === 'due_soon') return true;
   if (status !== 'held') return false;
   return (pagesSince !== null && pagesSince >= r.intervalPages) || (timeCapDate !== null && now.getTime() >= timeCapDate.getTime());
+}
+
+/** Needs a visit: due by pages or time (`dueByPagesOrTime`), or a part is at end of life. */
+export function inDefaultView(r: Pick<PmRow, 'result' | 'intervalPages'> & { partsDue?: PartFlag[] }, now: Date): boolean {
+  return dueByPagesOrTime(r, now) || (r.partsDue?.length ?? 0) > 0;
 }
 
 /**
@@ -576,10 +633,10 @@ const PM_SORT: Record<PmSortKey, (r: PmRow) => SortValue> = {
   town: (r) => r.town,
 };
 
-/** The default order: priority machines first, then overdue, then the most used, then the equipment id. */
+/** The default order: priority machines first, then overdue or with a part at end of life, then the most used, then the equipment id. */
 function defaultPmOrder(a: PmRow, b: PmRow): number {
   const prio = (r: PmRow) => (r.plan.priority ? 0 : 1);
-  const rank = (r: PmRow) => (r.result.status === 'overdue' ? 0 : 1);
+  const rank = (r: PmRow) => (r.result.status === 'overdue' || r.partsDue.length > 0 ? 0 : 1);
   return prio(a) - prio(b) || rank(a) - rank(b) || (b.result.pctUsed ?? -1) - (a.result.pctUsed ?? -1) || a.vantageEquipmentId - b.vantageEquipmentId;
 }
 

@@ -6,7 +6,7 @@ function pin(over: Partial<MapPin> = {}): MapPin {
   return {
     vantageEquipmentId: 1, customerId: 1, customerName: 'A', town: null, serial: null, model: null,
     status: 'overdue', overdueMonths: 2, priority: false, whenInArea: false, boardColumn: null,
-    district: null, at: { lat: 52, lng: -1 }, approximate: false, ...over,
+    district: null, at: { lat: 52, lng: -1 }, approximate: false, partsDue: [], ...over,
   } as MapPin;
 }
 

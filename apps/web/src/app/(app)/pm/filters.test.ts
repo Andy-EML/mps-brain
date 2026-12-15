@@ -34,6 +34,8 @@ const row = (status: PmStatus, over: Partial<PmResult> = {}, id = 1): PmRow => (
   intervalSource: 'global',
   action: null,
   bookedOverdue: false,
+  partsDue: [],
+  partsDismissed: [],
   view: 'due',
   result: {
     status,
